@@ -131,6 +131,7 @@ bool win32Window_hasMaximizeButton(const Win32Window *win);
 bool win32Window_hasCloseButton(const Win32Window *win);
 
 f32 win32Window_displayScale(const Win32Window *win);
+WindowDisplayMetrics win32Window_displayMetrics(const Win32Window *win);
 f32 win32Window_refreshHz(const Win32Window *win);
 
 fn win32Window_setCallbacks(Win32Window *win, const WindowEventCallbacks *callbacks);
