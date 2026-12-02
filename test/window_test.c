@@ -426,6 +426,57 @@ static fn testMacOSEvents()
     macOSWindow_destroy(win);
 }
 
+static fn testDisplayMetricsThreeLayerPass()
+{
+    WindowDisplayMetrics moreSpace = WindowDisplayMetrics(1637u, 1024u, 2408u, 1506u, 3274u, 2048u, 60.0f);
+    checkTrue(WindowDisplayMetrics_validate(&moreSpace), "More Space 3-layer metrics valid");
+    checkTrue(fabsf(WindowDisplayMetrics_osScale(&moreSpace) - 2.0f) < 0.005f, "More Space osScale is 2.0");
+    checkTrue(fabsf(WindowDisplayMetrics_glassScale(&moreSpace) - (3274.0f / 2408.0f)) < 0.001f,
+              "More Space glassScale matches backing/glass");
+    checkTrue(fabsf(WindowDisplayMetrics_uiToGlass(&moreSpace, 20.0f, true) - 20.0f) < 0.001f,
+              "More Space agnostic 20 UI units maps to 20.0 physical LCD glass px");
+    checkTrue(fabsf(WindowDisplayMetrics_uiToBacking(&moreSpace, 20.0f, false) - 40.0f) < 0.005f,
+              "More Space OS-scaled 20 UI units maps to 40.0 backing px");
+    checkTrue(fabsf(WindowDisplayMetrics_uiToGlass(&moreSpace, 20.0f, false) - (20.0f * 2408.0f / 1637.0f)) < 0.02f,
+              "More Space OS-scaled 20 UI units maps to OS-scaled glass px");
+
+    WindowDisplayMetrics defPreset = WindowDisplayMetrics(1408u, 881u, 2408u, 1506u, 2816u, 1762u, 60.0f);
+    checkTrue(WindowDisplayMetrics_validate(&defPreset), "Default preset 3-layer metrics valid");
+    checkTrue(fabsf(WindowDisplayMetrics_uiToGlass(&defPreset, 20.0f, true) - 20.0f) < 0.001f,
+              "Default preset agnostic 20 UI units still maps to 20.0 physical LCD glass px");
+    checkTrue(!WindowDisplayMetrics_equals(&moreSpace, &defPreset), "More Space and Default metrics differ");
+
+    WindowDisplayMetrics win125 = WindowDisplayMetrics(1536u, 864u, 1920u, 1080u, 1920u, 1080u, 60.0f);
+    checkTrue(WindowDisplayMetrics_validate(&win125), "Windows 1080p@125% 3-layer metrics valid");
+    checkTrue(fabsf(WindowDisplayMetrics_effectiveScale(&win125, true) - 1.0f) < 0.001f,
+              "Windows 1080p@125% agnostic scale is 1.0");
+    checkTrue(fabsf(WindowDisplayMetrics_effectiveScale(&win125, false) - 1.25f) < 0.001f,
+              "Windows 1080p@125% OS scale is 1.25");
+    checkTrue(fabsf(WindowDisplayMetrics_uiToGlass(&win125, 20.0f, true) - 20.0f) < 0.001f,
+              "Windows agnostic 20 UI units maps to 20.0 glass px");
+    checkTrue(fabsf(WindowDisplayMetrics_uiToGlass(&win125, 20.0f, false) - 25.0f) < 0.001f,
+              "Windows 125% OS-scaled 20 UI units maps to 25.0 glass px");
+
+    WindowDisplayMetrics fourK = WindowDisplayMetrics(1920u, 1080u, 3840u, 2160u, 3840u, 2160u, 60.0f);
+    checkTrue(WindowDisplayMetrics_validate(&fourK), "4K@200% 3-layer metrics valid");
+    checkTrue(fabsf(WindowDisplayMetrics_effectiveScale(&fourK, true) - 1.0f) < 0.001f,
+              "4K agnostic uses raw 3840x2160 glass (1.0x)");
+    checkTrue(fabsf(WindowDisplayMetrics_effectiveScale(&fourK, false) - 2.0f) < 0.001f,
+              "4K OS-scaled uses 2.0x HiDPI");
+
+    WindowDisplayMetrics zeroBad = WindowDisplayMetrics(0u, 1024u, 2408u, 1506u, 3274u, 2048u, 60.0f);
+    checkTrue(!WindowDisplayMetrics_validate(&zeroBad), "zero logicalWidth rejected by validator");
+    checkTrue(!WindowDisplayMetrics_validate(nullptr), "nullptr rejected by validator");
+
+    MacOSWindow *win = macOSWindow("Display Metrics Live", 640, 480);
+    checkTrue(win != nullptr, "display metrics live window constructed");
+    WindowDisplayMetrics live = macOSWindow_displayMetrics(win);
+    checkTrue(WindowDisplayMetrics_validate(&live), "live MacOSWindow displayMetrics valid");
+    checkTrue(fabsf(WindowDisplayMetrics_uiToGlass(&live, 20.0f, true) - 20.0f) < 0.001f,
+              "live MacOSWindow agnostic 20 UI units maps to 20.0 glass px");
+    macOSWindow_destroy(win);
+}
+
 static fn testWin32WindowContract()
 {
     Win32Window *win = win32Window(nullptr);
@@ -492,6 +543,7 @@ i32 main()
     testMacOSTrafficLights();
     testMacOSEffects();
     testMacOSEvents();
+    testDisplayMetricsThreeLayerPass();
     testWin32WindowContract();
     testWaylandWindowContract();
 

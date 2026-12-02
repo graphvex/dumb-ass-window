@@ -15,6 +15,8 @@
  * u32 resized        - number of onResize callbacks fired
  * u32 liveResizeOn   - number of 0 to 1 live-resize handoffs
  * u32 liveResizeOff  - number of 1 to 0 live-resize handoffs
+ * u32 scaleChanged   - number of onScaleChanged callbacks fired
+ * f32 lastGlassScale - last glassScale delivered by onScaleChanged
  * bool vetoClose     - when true, onCloseRequested returns false
  */
 typedef struct WindowTestCounters {
@@ -23,6 +25,8 @@ typedef struct WindowTestCounters {
     u32 resized;
     u32 liveResizeOn;
     u32 liveResizeOff;
+    u32 scaleChanged;
+    f32 lastGlassScale;
     bool vetoClose;
 } WindowTestCounters;
 

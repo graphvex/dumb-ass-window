@@ -44,7 +44,7 @@
  * ============================================================================
  */
 
-static const i32 KEYCODE_ESC = 53;
+static const i32 KEYCODE_ESC = 256;
 
 ;;GETTER
 static MacOSWindow *lab_win(const TrafficLightLabState *st)
