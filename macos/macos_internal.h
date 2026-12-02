@@ -49,6 +49,7 @@ typedef struct MacOSWindowSlot {
  * f32 displayScale                   - cached backing scale factor
  * f32 physicalScale                  - cached backingWidth / nativePanelWidth
  * f32 refreshHz                      - cached display refresh Hz
+ * WindowDisplayMetrics displayMetrics - cached 3-layer display scaling snapshot
  * u32 screenMaxWidthPx               - cached max display width in pixels
  * u32 screenMaxHeightPx              - cached max display height in pixels
  * bool trafficLightEnabled[3]        - per-button enabled flags (CLOSE, MINIMIZE, ZOOM)
@@ -81,6 +82,7 @@ typedef struct MacOSWindowSlot {
  * _Atomic bool eventFullscreen       - atomic fullscreen mirror
  * _Atomic bool fullscreenTransition  - true while entering or exiting fullscreen
  * _Atomic u32 handoffDepth           - refcounted live-resize / fullscreen handoff depth
+ * u64 lastResizePaintNs              - monotonic ns timestamp of last synchronous resize paint
  */
 typedef struct MacOSWindow {
     Window *window;
@@ -113,6 +115,7 @@ typedef struct MacOSWindow {
     f32 displayScale;
     f32 physicalScale;
     f32 refreshHz;
+    WindowDisplayMetrics displayMetrics;
     u32 screenMaxWidthPx;
     u32 screenMaxHeightPx;
     bool trafficLightEnabled[3];
@@ -145,6 +148,7 @@ typedef struct MacOSWindow {
     _Atomic bool eventFullscreen;
     _Atomic bool fullscreenTransition;
     _Atomic u32 handoffDepth;
+    u64 lastResizePaintNs;
 } MacOSWindow;
 
 /* Internal getters and setters used by macOS Cocoa sub-files */
@@ -170,6 +174,7 @@ any macOSWindow_contentView(const MacOSWindow *win);
 fn macOSWindow_setContentView(MacOSWindow *win, any view);
 fn macOSWindow_setDisplayMetrics(MacOSWindow *win, f32 scale, f32 refreshHz);
 fn macOSWindow_setPhysicalScale(MacOSWindow *win, f32 physicalScale);
+bool macOSWindow_setDisplayMetricsSnapshot(MacOSWindow *win, const WindowDisplayMetrics *metrics);
 fn macOSWindow_setScreenMaxPx(MacOSWindow *win, u32 maxW, u32 maxH);
 fn macOSWindow_storeSizePx(MacOSWindow *win, i32 widthPx, i32 heightPx);
 fn macOSWindow_storeOrigin(MacOSWindow *win, i32 xPx, i32 yPx);
@@ -178,18 +183,22 @@ fn macOSWindow_storeFullscreenTransition(MacOSWindow *win, bool inTransition);
 fn macOSWindow_storeMinimized(MacOSWindow *win, bool minimized);
 fn macOSWindow_storeOccluded(MacOSWindow *win, bool occluded);
 fn macOSWindow_storeEventFocused(MacOSWindow *win, bool focused);
+u64 macOSWindow_lastResizePaintNs(const MacOSWindow *win);
+fn macOSWindow_setLastResizePaintNs(MacOSWindow *win, u64 ns);
 
 /* Internal Thread-0 callback dispatchers */
 bool macOSWindow_fireCloseRequested(MacOSWindow *win);
 fn macOSWindow_fireClosed(MacOSWindow *win);
 fn macOSWindow_fireResize(MacOSWindow *win, u32 widthPx, u32 heightPx, f32 displayScale);
 fn macOSWindow_fireResizePaint(MacOSWindow *win, u32 widthPx, u32 heightPx, f32 displayScale);
+fn macOSWindow_fireLiveResizeTick(MacOSWindow *win);
 fn macOSWindow_fireMove(MacOSWindow *win, i32 x, i32 y);
 fn macOSWindow_fireFocusChanged(MacOSWindow *win, bool focused);
 fn macOSWindow_fireOcclusionChanged(MacOSWindow *win, bool visible);
 fn macOSWindow_fireMinimizedChanged(MacOSWindow *win, bool minimized);
 fn macOSWindow_fireFullscreenChanged(MacOSWindow *win, bool fullscreen);
 fn macOSWindow_fireScreenChanged(MacOSWindow *win, f32 displayScale, f32 refreshHz);
+fn macOSWindow_fireScaleChanged(MacOSWindow *win, const WindowDisplayMetrics *metrics);
 fn macOSWindow_firePointer(MacOSWindow *win, f32 xPx, f32 yPx, u32 buttonMask);
 fn macOSWindow_fireMouseButton(MacOSWindow *win, i32 button, bool down,
                                f32 xPx, f32 yPx, u32 modifiers);
@@ -229,7 +238,7 @@ fn macOSWindow_cocoaDetachChild(MacOSWindow *parent, MacOSWindow *child);
 fn macOSWindow_cocoaApplyCursorType(MacOSWindow *win);
 fn macOSWindow_cocoaApplyCursorLocked(MacOSWindow *win);
 fn macOSWindow_cocoaDetachCursorLock(MacOSWindow *win);
-fn macOSWindow_cocoaRefreshDisplayMetrics(MacOSWindow *win);
+bool macOSWindow_cocoaRefreshDisplayMetrics(MacOSWindow *win);
 
 fn macOSWindow_cocoaRefreshTrafficLights(MacOSWindow *win);
 

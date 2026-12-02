@@ -617,66 +617,98 @@ fn macOSWindow_cocoaDetachCursorLock(MacOSWindow *win)
     }
 }
 
-static f32 queryPhysicalScaleForScreen(NSScreen *screen)
+static WindowDisplayMetrics queryDisplayMetricsForScreen(NSScreen *screen, f32 fallbackScale, f32 hz)
 {
     if(!screen)
-        return 1.0f;
+        return WindowDisplayMetrics();
+
+    NSRect sf = [screen frame];
+    u32 fallbackLogW = sf.size.width > 0.0 ? (u32) lround((d64) sf.size.width) : 1u;
+    u32 fallbackLogH = sf.size.height > 0.0 ? (u32) lround((d64) sf.size.height) : 1u;
+    f32 safeScale = fallbackScale > 0.0f ? fallbackScale : 1.0f;
+    u32 fallbackBackW = (u32) lround((d64) fallbackLogW * (d64) safeScale);
+    u32 fallbackBackH = (u32) lround((d64) fallbackLogH * (d64) safeScale);
+    if(fallbackBackW == 0u)
+        fallbackBackW = 1u;
+
+    if(fallbackBackH == 0u)
+        fallbackBackH = 1u;
+
+    WindowDisplayMetrics fallback = WindowDisplayMetrics(fallbackLogW, fallbackLogH,
+                                                         fallbackBackW, fallbackBackH,
+                                                         fallbackBackW, fallbackBackH, hz);
 
     NSDictionary *desc = [screen deviceDescription];
     NSNumber *num = desc ? [desc objectForKey:@"NSScreenNumber"] : nil;
     if(!num)
-        return 1.0f;
+        return fallback;
 
     CGDirectDisplayID did = (CGDirectDisplayID) [num unsignedIntValue];
     CGDisplayModeRef curMode = CGDisplayCopyDisplayMode(did);
     if(!curMode)
-        return 1.0f;
+        return fallback;
 
+    bytes curLogicalW = (bytes) CGDisplayModeGetWidth(curMode);
+    bytes curLogicalH = (bytes) CGDisplayModeGetHeight(curMode);
     bytes curPixelW = (bytes) CGDisplayModeGetPixelWidth(curMode);
+    bytes curPixelH = (bytes) CGDisplayModeGetPixelHeight(curMode);
     CGDisplayModeRelease(curMode);
-    if(curPixelW == 0)
-        return 1.0f;
+    if(curLogicalW == 0 || curLogicalH == 0 || curPixelW == 0 || curPixelH == 0)
+        return fallback;
 
     NSDictionary *opts = @{ (__bridge NSString*) kCGDisplayShowDuplicateLowResolutionModes: @YES };
     CFArrayRef modes = CGDisplayCopyAllDisplayModes(did, (__bridge CFDictionaryRef) opts);
-    if(!modes)
-        return 1.0f;
-
     bytes nativeW = 0;
-    bytes maxOneX = 0;
-    CFIndex count = CFArrayGetCount(modes);
-    for(CFIndex i = 0; i < count; i++)
+    bytes nativeH = 0;
+    bytes maxOneXW = 0;
+    bytes maxOneXH = 0;
+    if(modes)
     {
-        CGDisplayModeRef m = (CGDisplayModeRef) CFArrayGetValueAtIndex(modes, i);
-        if(!m)
-            continue;
+        CFIndex count = CFArrayGetCount(modes);
+        for(CFIndex i = 0; i < count; i++)
+        {
+            CGDisplayModeRef m = (CGDisplayModeRef) CFArrayGetValueAtIndex(modes, i);
+            if(!m)
+                continue;
 
-        bytes pw = (bytes) CGDisplayModeGetPixelWidth(m);
-        bytes lw = (bytes) CGDisplayModeGetWidth(m);
-        u32 flags = (u32) CGDisplayModeGetIOFlags(m);
+            bytes pw = (bytes) CGDisplayModeGetPixelWidth(m);
+            bytes ph = (bytes) CGDisplayModeGetPixelHeight(m);
+            bytes lw = (bytes) CGDisplayModeGetWidth(m);
+            u32 flags = (u32) CGDisplayModeGetIOFlags(m);
 
-        if((flags & (u32) kDisplayModeNativeFlag) != 0u && pw > nativeW)
-            nativeW = pw;
+            if((flags & (u32) kDisplayModeNativeFlag) != 0u && pw > nativeW)
+            {
+                nativeW = pw;
+                nativeH = ph;
+            }
 
-        if(pw == lw && pw > maxOneX)
-            maxOneX = pw;
+            if(pw == lw && pw > maxOneXW)
+            {
+                maxOneXW = pw;
+                maxOneXH = ph;
+            }
+        }
+        CFRelease(modes);
     }
 
-    CFRelease(modes);
+    bytes glassW = nativeW > 0 ? nativeW : (maxOneXW > 0 ? maxOneXW : curPixelW);
+    bytes glassH = nativeH > 0 ? nativeH : (maxOneXH > 0 ? maxOneXH : curPixelH);
 
-    bytes panelW = nativeW > 0 ? nativeW : maxOneX;
-    if(panelW == 0)
-        return 1.0f;
+    WindowDisplayMetrics out = WindowDisplayMetrics((u32) curLogicalW, (u32) curLogicalH,
+                                                    (u32) glassW, (u32) glassH,
+                                                    (u32) curPixelW, (u32) curPixelH, hz);
+    if(!WindowDisplayMetrics_validate(&out))
+        return fallback;
 
-    f32 ratio = (f32) curPixelW / (f32) panelW;
-    return ratio > 0.1f ? ratio : 1.0f;
+    return out;
 }
 
-fn macOSWindow_cocoaRefreshDisplayMetrics(MacOSWindow *win)
+bool macOSWindow_cocoaRefreshDisplayMetrics(MacOSWindow *win)
 {
     if(!win)
-        return;
+        return false;
 
+    bool changed = false;
     @autoreleasepool
     {
         NSWindow *nsWin = resolveNSWindow(win);
@@ -705,8 +737,8 @@ fn macOSWindow_cocoaRefreshDisplayMetrics(MacOSWindow *win)
             }
         }
 
-        macOSWindow_setDisplayMetrics(win, scale, hz);
-        macOSWindow_setPhysicalScale(win, queryPhysicalScaleForScreen(screen));
+        WindowDisplayMetrics metrics = queryDisplayMetricsForScreen(screen, scale, hz);
+        changed = macOSWindow_setDisplayMetricsSnapshot(win, &metrics);
 
         u32 maxW = 0;
         u32 maxH = 0;
@@ -730,6 +762,7 @@ fn macOSWindow_cocoaRefreshDisplayMetrics(MacOSWindow *win)
         if(maxW > 0 && maxH > 0)
             macOSWindow_setScreenMaxPx(win, maxW, maxH);
     }
+    return changed;
 }
 
 #endif

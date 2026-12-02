@@ -1,18 +1,26 @@
 #define Rect MacTypes_Rect
 #import <AppKit/AppKit.h>
+#import <QuartzCore/QuartzCore.h>
+#import <IOKit/hid/IOHIDManager.h>
+#import <IOKit/hid/IOHIDLib.h>
+#import <IOKit/hidsystem/IOHIDLib.h>
 #undef Rect
 
 #include "vex.h"
 
 #if defined(VEX_PLATFORM_APPLE)
 #include "macos_internal.h"
+#include "re/atomic/atomic.h"
 #include "vexspoke/input/focus.h"
 #include "vexspoke/input/key.h"
 #include "vexspoke/input/mouse.h"
 #include "vexspoke/input/touch.h"
+#include "vexspoke/time/nanotime.h"
 
+#include <mach/mach_time.h>
 #include <math.h>
 #include <string.h>
+#include <unistd.h>
 
 ;;PLATFORM_EXCLUSIVE("macOS")
 ;;DEFINITION
@@ -61,6 +69,214 @@ static const u64 HOLD_WINDOW_NANOS = 350000000ULL;
 static MacOSWindowSlot s_slots[64];
 static _Atomic bool s_wakePending = false;
 static bool s_appDelegateInstalled = false;
+static CFRunLoopObserverRef s_trackingEntryObserver = nullptr;
+static bool s_trackingLinkActive = false;
+static _Atomic u32 s_focusedWindowId = 0u;
+static SpinLock s_hidLock = SPIN_LOCK_INIT;
+static bool s_hidThreadRunning = false;
+static _Atomic bool s_hidStopRequested = false;
+static _Atomic bool s_hidLoopActive = false;
+static CFRunLoopRef s_hidRunLoop = nullptr;
+static thread s_hidThread;
+static u32 s_machTimeNumer = 0u;
+static u32 s_machTimeDenom = 1u;
+
+static u64 convertUptimeNsToNanoTime(u64 hwUptimeNs)
+{
+    u64 nowUptimeNs = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+    u64 nowNanoNs = NanoTime_now();
+    if(hwUptimeNs == 0ULL)
+        return nowNanoNs;
+
+    if(nowUptimeNs >= hwUptimeNs)
+    {
+        u64 deltaNs = nowUptimeNs - hwUptimeNs;
+        if(nowNanoNs >= deltaNs)
+            return nowNanoNs - deltaNs;
+    }
+
+    return nowNanoNs;
+}
+
+static u64 eventHardwareTimeNs(NSEvent *event)
+{
+    if(!event)
+        return NanoTime_now();
+
+    d64 tsSec = (d64) [event timestamp];
+    if(tsSec <= 0.0)
+        return NanoTime_now();
+
+    u64 hwUptimeNs = (u64) llround(tsSec * 1000000000.0);
+    return convertUptimeNsToNanoTime(hwUptimeNs);
+}
+
+static i32 macOSKeyCodeToVex(u16 macKey)
+{
+    switch(macKey)
+    {
+        case 0:   return KEY_A;
+        case 1:   return KEY_S;
+        case 2:   return KEY_D;
+        case 3:   return KEY_F;
+        case 4:   return KEY_H;
+        case 5:   return KEY_G;
+        case 6:   return KEY_Z;
+        case 7:   return KEY_X;
+        case 8:   return KEY_C;
+        case 9:   return KEY_V;
+        case 11:  return KEY_B;
+        case 12:  return KEY_Q;
+        case 13:  return KEY_W;
+        case 14:  return KEY_E;
+        case 15:  return KEY_R;
+        case 16:  return KEY_Y;
+        case 17:  return KEY_T;
+        case 18:  return KEY_NUM_1;
+        case 19:  return KEY_NUM_2;
+        case 20:  return KEY_NUM_3;
+        case 21:  return KEY_NUM_4;
+        case 22:  return KEY_NUM_6;
+        case 23:  return KEY_NUM_5;
+        case 24:  return KEY_EQUAL;
+        case 25:  return KEY_NUM_9;
+        case 26:  return KEY_NUM_7;
+        case 27:  return KEY_MINUS;
+        case 28:  return KEY_NUM_8;
+        case 29:  return KEY_NUM_0;
+        case 30:  return KEY_RIGHT_BRACKET;
+        case 31:  return KEY_O;
+        case 32:  return KEY_U;
+        case 33:  return KEY_LEFT_BRACKET;
+        case 34:  return KEY_I;
+        case 35:  return KEY_P;
+        case 36:  return KEY_ENTER;
+        case 37:  return KEY_L;
+        case 38:  return KEY_J;
+        case 39:  return KEY_APOSTROPHE;
+        case 40:  return KEY_K;
+        case 41:  return KEY_SEMICOLON;
+        case 42:  return KEY_BACKSLASH;
+        case 43:  return KEY_COMMA;
+        case 44:  return KEY_SLASH;
+        case 45:  return KEY_N;
+        case 46:  return KEY_M;
+        case 47:  return KEY_PERIOD;
+        case 48:  return KEY_TAB;
+        case 49:  return KEY_SPACE;
+        case 50:  return KEY_GRAVE_ACCENT;
+        case 51:  return KEY_BACKSPACE;
+        case 53:  return KEY_ESCAPE;
+        case 54:  return KEY_RIGHT_SUPER;
+        case 55:  return KEY_LEFT_SUPER;
+        case 56:  return KEY_LEFT_SHIFT;
+        case 57:  return KEY_CAPS_LOCK;
+        case 58:  return KEY_LEFT_ALT;
+        case 59:  return KEY_LEFT_CONTROL;
+        case 60:  return KEY_RIGHT_SHIFT;
+        case 61:  return KEY_RIGHT_ALT;
+        case 62:  return KEY_RIGHT_CONTROL;
+        case 63:  return KEY_FN;
+        case 96:  return KEY_F5;
+        case 97:  return KEY_F6;
+        case 98:  return KEY_F7;
+        case 99:  return KEY_F3;
+        case 100: return KEY_F8;
+        case 101: return KEY_F9;
+        case 103: return KEY_F11;
+        case 109: return KEY_F10;
+        case 111: return KEY_F12;
+        case 115: return KEY_HOME;
+        case 116: return KEY_PAGE_UP;
+        case 117: return KEY_DELETE;
+        case 118: return KEY_F4;
+        case 119: return KEY_END;
+        case 120: return KEY_F2;
+        case 121: return KEY_PAGE_DOWN;
+        case 122: return KEY_F1;
+        case 123: return KEY_LEFT;
+        case 124: return KEY_RIGHT;
+        case 125: return KEY_DOWN;
+        case 126: return KEY_UP;
+        default:  return (i32) macKey;
+    }
+}
+
+static i32 hidUsageToVex(u32 usage)
+{
+    if(usage >= 0x04u && usage <= 0x1Du)
+        return KEY_A + (i32) (usage - 0x04u);
+
+    if(usage >= 0x1Eu && usage <= 0x26u)
+        return KEY_NUM_1 + (i32) (usage - 0x1Eu);
+
+    if(usage >= 0x3Au && usage <= 0x45u)
+        return KEY_F1 + (i32) (usage - 0x3Au);
+
+    switch(usage)
+    {
+        case 0x27u: return KEY_NUM_0;
+        case 0x28u: return KEY_ENTER;
+        case 0x29u: return KEY_ESCAPE;
+        case 0x2Au: return KEY_BACKSPACE;
+        case 0x2Bu: return KEY_TAB;
+        case 0x2Cu: return KEY_SPACE;
+        case 0x2Du: return KEY_MINUS;
+        case 0x2Eu: return KEY_EQUAL;
+        case 0x2Fu: return KEY_LEFT_BRACKET;
+        case 0x30u: return KEY_RIGHT_BRACKET;
+        case 0x31u: return KEY_BACKSLASH;
+        case 0x33u: return KEY_SEMICOLON;
+        case 0x34u: return KEY_APOSTROPHE;
+        case 0x35u: return KEY_GRAVE_ACCENT;
+        case 0x36u: return KEY_COMMA;
+        case 0x37u: return KEY_PERIOD;
+        case 0x38u: return KEY_SLASH;
+        case 0x39u: return KEY_CAPS_LOCK;
+        case 0x49u: return KEY_INSERT;
+        case 0x4Au: return KEY_HOME;
+        case 0x4Bu: return KEY_PAGE_UP;
+        case 0x4Cu: return KEY_DELETE;
+        case 0x4Du: return KEY_END;
+        case 0x4Eu: return KEY_PAGE_DOWN;
+        case 0x4Fu: return KEY_RIGHT;
+        case 0x50u: return KEY_LEFT;
+        case 0x51u: return KEY_DOWN;
+        case 0x52u: return KEY_UP;
+        case 0xE0u: return KEY_LEFT_CONTROL;
+        case 0xE1u: return KEY_LEFT_SHIFT;
+        case 0xE2u: return KEY_LEFT_ALT;
+        case 0xE3u: return KEY_LEFT_SUPER;
+        case 0xE4u: return KEY_RIGHT_CONTROL;
+        case 0xE5u: return KEY_RIGHT_SHIFT;
+        case 0xE6u: return KEY_RIGHT_ALT;
+        case 0xE7u: return KEY_RIGHT_SUPER;
+        default:    return -1;
+    }
+}
+
+static bool modifierKeyIsDown(i32 vexKey, NSEventModifierFlags flags)
+{
+    if(vexKey == KEY_LEFT_SHIFT || vexKey == KEY_RIGHT_SHIFT)
+        return (flags & NSEventModifierFlagShift) != 0;
+
+    if(vexKey == KEY_LEFT_CONTROL || vexKey == KEY_RIGHT_CONTROL)
+        return (flags & NSEventModifierFlagControl) != 0;
+
+    if(vexKey == KEY_LEFT_ALT || vexKey == KEY_RIGHT_ALT)
+        return (flags & NSEventModifierFlagOption) != 0;
+
+    if(vexKey == KEY_LEFT_SUPER || vexKey == KEY_RIGHT_SUPER)
+        return (flags & NSEventModifierFlagCommand) != 0;
+
+    if(vexKey == KEY_CAPS_LOCK)
+        return (flags & NSEventModifierFlagCapsLock) != 0;
+
+    if(vexKey == KEY_FN)
+        return (flags & NSEventModifierFlagFunction) != 0;
+
+    return false;
+}
 
 static any retainObj(id obj)
 {
@@ -281,12 +497,13 @@ static fn ensureAppDelegate()
     if(!win || !macOSWindow_isInputEnabled(win))
         return;
 
-    i32 keyCode = (i32) [event keyCode];
+    i32 keyCode = macOSKeyCodeToVex([event keyCode]);
     u32 mods = mapModifiers([event modifierFlags]);
     bool isRepeat = [event isARepeat] ? true : false;
     u32 wid = macOSWindow_windowId(win);
+    u64 hwNs = eventHardwareTimeNs(event);
 
-    Key_pushEvent(wid, keyCode, 1, TAP_WINDOW_NANOS);
+    Key_pushEventAt(wid, keyCode, KEY_ACTION_DOWN, TAP_WINDOW_NANOS, hwNs);
     macOSWindow_fireKey(win, keyCode, mods, true, isRepeat);
 
     NSString *chars = [event characters];
@@ -310,11 +527,12 @@ static fn ensureAppDelegate()
     if(!win || !macOSWindow_isInputEnabled(win))
         return;
 
-    i32 keyCode = (i32) [event keyCode];
+    i32 keyCode = macOSKeyCodeToVex([event keyCode]);
     u32 mods = mapModifiers([event modifierFlags]);
     u32 wid = macOSWindow_windowId(win);
+    u64 hwNs = eventHardwareTimeNs(event);
 
-    Key_pushEvent(wid, keyCode, 0, TAP_WINDOW_NANOS);
+    Key_pushEventAt(wid, keyCode, KEY_ACTION_UP, TAP_WINDOW_NANOS, hwNs);
     macOSWindow_fireKey(win, keyCode, mods, false, false);
 }
 
@@ -324,9 +542,16 @@ static fn ensureAppDelegate()
     if(!win || !macOSWindow_isInputEnabled(win))
         return;
 
-    i32 keyCode = (i32) [event keyCode];
-    u32 mods = mapModifiers([event modifierFlags]);
-    macOSWindow_fireKey(win, keyCode, mods, mods != 0, false);
+    i32 keyCode = macOSKeyCodeToVex([event keyCode]);
+    NSEventModifierFlags flags = [event modifierFlags];
+    u32 mods = mapModifiers(flags);
+    bool down = modifierKeyIsDown(keyCode, flags);
+    u32 wid = macOSWindow_windowId(win);
+    u64 hwNs = eventHardwareTimeNs(event);
+
+    Key_pushEventAt(wid, keyCode, down ? KEY_ACTION_DOWN : KEY_ACTION_UP,
+                    TAP_WINDOW_NANOS, hwNs);
+    macOSWindow_fireKey(win, keyCode, mods, down, false);
 }
 
 - (fn)dispatchPointerMove:(NSEvent*) event buttonMask:(u32)mask dragButton:(i32)dragBtn
@@ -532,9 +757,98 @@ static fn ensureAppDelegate()
 
 @interface MacOSWindowDelegate : NSObject <NSWindowDelegate>
 @property (nonatomic, assign) MacOSWindow *owner;
+@property (nonatomic, strong) CADisplayLink *liveResizeDisplayLink;
+- (fn)resumeTrackingDisplayLink:(NSWindow*) nsWin;
+- (fn)pauseTrackingDisplayLink;
+- (fn)stopLiveResizeDisplayLink;
 @end
 
 @implementation MacOSWindowDelegate
+
+- (fn)resumeTrackingDisplayLink:(NSWindow*) nsWin
+{
+    if(!nsWin)
+        return;
+
+    if(self.liveResizeDisplayLink)
+    {
+        if([self.liveResizeDisplayLink isPaused])
+            [self.liveResizeDisplayLink setPaused:NO];
+
+        return;
+    }
+
+    if(@available(macOS 14.0, *))
+    {
+        if([nsWin respondsToSelector:@selector(displayLinkWithTarget:selector:)])
+        {
+            CADisplayLink *link = [nsWin displayLinkWithTarget:self
+                                                      selector:@selector(onLiveResizeDisplayLink:)];
+            if(link)
+            {
+                self.liveResizeDisplayLink = link;
+                [link addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSEventTrackingRunLoopMode];
+                [link addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSModalPanelRunLoopMode];
+            }
+        }
+    }
+}
+
+- (fn)pauseTrackingDisplayLink
+{
+    if(self.liveResizeDisplayLink && ![self.liveResizeDisplayLink isPaused])
+        [self.liveResizeDisplayLink setPaused:YES];
+}
+
+- (fn)stopLiveResizeDisplayLink
+{
+    if(self.liveResizeDisplayLink)
+    {
+        [self.liveResizeDisplayLink invalidate];
+        self.liveResizeDisplayLink = nil;
+    }
+}
+
+;;INTENTION("Fires on Thread 0 exclusively in NSEventTrackingRunLoopMode / NSModalPanelRunLoopMode while AppKit blocks Frame_run (live resize, trackpad tap-to-drag / drag-lock release, titlebar move, menu tracking). Yields whenever MacOSSurfaceView -setFrameSize: already painted this vsync or a resize step is pending.")
+- (fn)onLiveResizeDisplayLink:(CADisplayLink*) link
+{
+    MacOSWindow *win = self.owner;
+    if(!win)
+        return;
+
+    bool inResize = macOSWindow_isInLiveResize(win);
+    if(!s_trackingLinkActive && !inResize)
+        return;
+
+    if(inResize)
+    {
+        any rawSurfView = macOSWindow_surfaceView(win);
+        NSView *surfView = rawSurfView ? (__bridge NSView*) rawSurfView : nil;
+        if(surfView)
+        {
+            NSRect backing = [surfView convertRectToBacking:[surfView bounds]];
+            u32 wPx = (u32) lround((d64) backing.size.width);
+            u32 hPx = (u32) lround((d64) backing.size.height);
+            if((i32) wPx != macOSWindow_widthPx(win) || (i32) hPx != macOSWindow_heightPx(win))
+                return;
+        }
+    }
+
+    u64 nowNs = NanoTime_now();
+    u64 lastPaintNs = macOSWindow_lastResizePaintNs(win);
+    d64 intervalSec = (d64) [link targetTimestamp] - (d64) [link timestamp];
+    if(intervalSec < 0.004 || intervalSec > 0.025)
+    {
+        f32 hz = macOSWindow_refreshHz(win);
+        intervalSec = hz > 1.0f ? (1.0 / (d64) hz) : (1.0 / 60.0);
+    }
+
+    u64 guardNs = (u64) llround(intervalSec * 750000000.0);
+    if(lastPaintNs > 0ULL && nowNs > lastPaintNs && (nowNs - lastPaintNs) < guardNs)
+        return;
+
+    macOSWindow_fireLiveResizeTick(win);
+}
 
 - (BOOL)windowShouldClose:(NSWindow*) sender
 {
@@ -549,21 +863,27 @@ static fn ensureAppDelegate()
 - (fn)windowWillClose:(NSNotification*) notification
 {
     (discard) notification;
+    [self stopLiveResizeDisplayLink];
     MacOSWindow *win = self.owner;
     if(!win)
         return;
 
+    u32 wid = macOSWindow_windowId(win);
+    u32 expected = wid;
+    atomic_compare_exchange_strong(&s_focusedWindowId, &expected, 0u);
     macOSWindow_fireClosed(win);
 }
 
 - (fn)windowWillStartLiveResize:(NSNotification*) notification
 {
-    (discard) notification;
+    NSWindow *nsWin = (NSWindow*) [notification object];
     MacOSWindow *win = self.owner;
     if(!win)
         return;
 
     macOSWindow_beginHandoff(win);
+    s_trackingLinkActive = true;
+    [self resumeTrackingDisplayLink:nsWin];
 }
 
 - (fn)windowDidEndLiveResize:(NSNotification*) notification
@@ -623,7 +943,9 @@ static fn ensureAppDelegate()
     if(!win)
         return;
 
-    Focus_set(macOSWindow_windowId(win));
+    u32 wid = macOSWindow_windowId(win);
+    atomic_store(&s_focusedWindowId, wid);
+    Focus_set(wid);
     macOSWindow_fireFocusChanged(win, true);
 }
 
@@ -634,6 +956,9 @@ static fn ensureAppDelegate()
     if(!win)
         return;
 
+    u32 wid = macOSWindow_windowId(win);
+    u32 expected = wid;
+    atomic_compare_exchange_strong(&s_focusedWindowId, &expected, 0u);
     macOSWindow_fireFocusChanged(win, false);
 }
 
@@ -748,7 +1073,9 @@ static fn ensureAppDelegate()
     if(!win)
         return;
 
-    macOSWindow_cocoaRefreshDisplayMetrics(win);
+    (discard) macOSWindow_cocoaRefreshDisplayMetrics(win);
+    WindowDisplayMetrics snap = macOSWindow_displayMetrics(win);
+    macOSWindow_fireScaleChanged(win, &snap);
     macOSWindow_fireScreenChanged(win, macOSWindow_displayScale(win), macOSWindow_refreshHz(win));
     macOSWindow_cocoaRefreshTrafficLights(win);
     fireSettledResizePaint(win, nsWin);
@@ -761,9 +1088,31 @@ static fn ensureAppDelegate()
     if(!win)
         return;
 
-    macOSWindow_cocoaRefreshDisplayMetrics(win);
+    [self stopLiveResizeDisplayLink];
+    (discard) macOSWindow_cocoaRefreshDisplayMetrics(win);
+    WindowDisplayMetrics snap = macOSWindow_displayMetrics(win);
+    macOSWindow_fireScaleChanged(win, &snap);
     macOSWindow_fireScreenChanged(win, macOSWindow_displayScale(win), macOSWindow_refreshHz(win));
     macOSWindow_cocoaRefreshTrafficLights(win);
+    fireSettledResizePaint(win, nsWin);
+}
+
+- (fn)screenParametersDidChange:(NSNotification*) notification
+{
+    (discard) notification;
+    MacOSWindow *win = self.owner;
+    if(!win)
+        return;
+
+    if(!macOSWindow_cocoaRefreshDisplayMetrics(win))
+        return;
+
+    WindowDisplayMetrics snap = macOSWindow_displayMetrics(win);
+    macOSWindow_fireScaleChanged(win, &snap);
+    macOSWindow_fireScreenChanged(win, macOSWindow_displayScale(win), macOSWindow_refreshHz(win));
+    macOSWindow_cocoaRefreshTrafficLights(win);
+    any handle = macOSWindow_nativeHandle(win);
+    NSWindow *nsWin = handle ? (__bridge NSWindow*) handle : nil;
     fireSettledResizePaint(win, nsWin);
 }
 
@@ -776,6 +1125,102 @@ static fn ensureAppDelegate()
 
 @implementation MacOSEventBridge
 @end
+
+static fn resumeAllTrackingDisplayLinks()
+{
+    if(s_trackingLinkActive)
+        return;
+
+    s_trackingLinkActive = true;
+    for(u32 i = 0; i < MAX_WINDOW_SLOTS; i++)
+    {
+        MacOSWindow *win = s_slots[i].win;
+        if(!win)
+            continue;
+
+        any rawBridge = macOSWindow_eventBridge(win);
+        any rawWin = s_slots[i].nativeWindow;
+        if(!rawBridge || !rawWin)
+            continue;
+
+        MacOSEventBridge *bridge = (__bridge MacOSEventBridge*) rawBridge;
+        NSWindow *nsWin = (__bridge NSWindow*) rawWin;
+        if(bridge.delegate)
+            [bridge.delegate resumeTrackingDisplayLink:nsWin];
+    }
+}
+
+static fn pauseAllTrackingDisplayLinks()
+{
+    if(!s_trackingLinkActive)
+        return;
+
+    s_trackingLinkActive = false;
+    for(u32 i = 0; i < MAX_WINDOW_SLOTS; i++)
+    {
+        MacOSWindow *win = s_slots[i].win;
+        if(!win || macOSWindow_isInLiveResize(win))
+            continue;
+
+        any rawBridge = macOSWindow_eventBridge(win);
+        if(!rawBridge)
+            continue;
+
+        MacOSEventBridge *bridge = (__bridge MacOSEventBridge*) rawBridge;
+        if(bridge.delegate)
+            [bridge.delegate pauseTrackingDisplayLink];
+    }
+}
+
+static fn trackingEntryObserverCb(CFRunLoopObserverRef observer, CFRunLoopActivity activity, any info)
+{
+    (discard) observer;
+    (discard) activity;
+    (discard) info;
+
+    resumeAllTrackingDisplayLinks();
+}
+
+static fn ensureTrackingObserver()
+{
+    if(s_trackingEntryObserver)
+        return;
+
+    CFRunLoopObserverContext ctx;
+    memset(&ctx, 0, sizeof(CFRunLoopObserverContext));
+    s_trackingEntryObserver = CFRunLoopObserverCreate(
+        kCFAllocatorDefault,
+        kCFRunLoopEntry,
+        true,
+        0,
+        trackingEntryObserverCb,
+        &ctx);
+    if(s_trackingEntryObserver)
+    {
+        CFRunLoopRef mainLoop = CFRunLoopGetMain();
+        CFRunLoopAddObserver(mainLoop, s_trackingEntryObserver,
+                             (__bridge CFRunLoopMode) NSEventTrackingRunLoopMode);
+        CFRunLoopAddObserver(mainLoop, s_trackingEntryObserver,
+                             (__bridge CFRunLoopMode) NSModalPanelRunLoopMode);
+    }
+}
+
+static fn maybeRemoveTrackingObserver()
+{
+    if(!s_trackingEntryObserver)
+        return;
+
+    for(u32 i = 0; i < MAX_WINDOW_SLOTS; i++)
+    {
+        if(s_slots[i].win)
+            return;
+    }
+
+    CFRunLoopObserverInvalidate(s_trackingEntryObserver);
+    CFRelease(s_trackingEntryObserver);
+    s_trackingEntryObserver = nullptr;
+    s_trackingLinkActive = false;
+}
 
 fn macOSWindow_cocoaEventAttach(MacOSWindow *win)
 {
@@ -804,6 +1249,11 @@ fn macOSWindow_cocoaEventAttach(MacOSWindow *win)
         MacOSWindowDelegate *del = [[MacOSWindowDelegate alloc] init];
         del.owner = win;
         [nsWin setDelegate:del];
+        [[NSNotificationCenter defaultCenter]
+            addObserver:del
+               selector:@selector(screenParametersDidChange:)
+                   name:NSApplicationDidChangeScreenParametersNotification
+                 object:nil];
 
         MacOSEventBridge *bridge = [[MacOSEventBridge alloc] init];
         bridge.contentView = view;
@@ -812,6 +1262,7 @@ fn macOSWindow_cocoaEventAttach(MacOSWindow *win)
         macOSWindow_setContentView(win, (__bridge any) view);
         macOSWindow_setEventBridge(win, retainObj(bridge));
         registerSlot(handle, win);
+        ensureTrackingObserver();
 
 #if !__has_feature(objc_arc)
         [view release];
@@ -843,7 +1294,11 @@ fn macOSWindow_cocoaEventDetach(MacOSWindow *win)
         }
 
         if(bridge.delegate)
+        {
+            [bridge.delegate stopLiveResizeDisplayLink];
+            [[NSNotificationCenter defaultCenter] removeObserver:bridge.delegate];
             bridge.delegate.owner = nullptr;
+        }
 
         if(bridge.contentView)
             bridge.contentView.owner = nullptr;
@@ -851,6 +1306,7 @@ fn macOSWindow_cocoaEventDetach(MacOSWindow *win)
         macOSWindow_setContentView(win, nullptr);
         macOSWindow_setEventBridge(win, nullptr);
         releaseObj(rawBridge);
+        maybeRemoveTrackingObserver();
     }
 }
 
@@ -859,6 +1315,7 @@ static bool pumpWithUntilDate(NSDate *untilDate)
     @autoreleasepool
     {
         ensureAppDelegate();
+        pauseAllTrackingDisplayLinks();
         bool processed = false;
 
         NSEvent *ev = [NSApp nextEventMatchingMask:NSEventMaskAny
@@ -901,6 +1358,7 @@ static bool pumpWithUntilDate(NSDate *untilDate)
         }
 
         [NSApp updateWindows];
+        pauseAllTrackingDisplayLinks();
 
         return processed;
     }
@@ -951,6 +1409,157 @@ fn macOSWindow_cocoaWake()
         if(wakeEvent)
             [NSApp postEvent:wakeEvent atStart:NO];
     }
+}
+
+static fn hidInputValueCallback(any context, IOReturn result, any sender, IOHIDValueRef value)
+{
+    (discard) context;
+    (discard) result;
+    (discard) sender;
+
+    if(!value)
+        return;
+
+    u32 wid = atomic_load(&s_focusedWindowId);
+    if(wid == 0u)
+        return;
+
+    IOHIDElementRef elem = IOHIDValueGetElement(value);
+    if(!elem)
+        return;
+
+    if(IOHIDElementGetUsagePage(elem) != kHIDPage_KeyboardOrKeypad)
+        return;
+
+    u32 usage = (u32) IOHIDElementGetUsage(elem);
+    i32 vexKey = hidUsageToVex(usage);
+    if(vexKey < 0 || !Key_isLiveWatched(vexKey))
+        return;
+
+    bool down = (IOHIDValueGetIntegerValue(value) != 0);
+    u64 rawTicks = IOHIDValueGetTimeStamp(value);
+    u64 hwUptimeNs = 0ULL;
+    if(rawTicks > 0ULL && s_machTimeDenom > 0u)
+        hwUptimeNs = (rawTicks * (u64) s_machTimeNumer) / (u64) s_machTimeDenom;
+
+    u64 hwNs = convertUptimeNsToNanoTime(hwUptimeNs);
+    Key_emitLiveEvent(wid, vexKey, down, hwNs, true);
+}
+
+static any hidReaderMain(any arg)
+{
+    (discard) arg;
+
+    @autoreleasepool
+    {
+        mach_timebase_info_data_t tb;
+        mach_timebase_info(&tb);
+        if(tb.denom > 0u)
+        {
+            s_machTimeNumer = (u32) tb.numer;
+            s_machTimeDenom = (u32) tb.denom;
+        }
+
+        IOHIDManagerRef mgr = IOHIDManagerCreate(kCFAllocatorDefault, kIOHIDOptionsTypeNone);
+        if(!mgr)
+        {
+            atomic_store(&s_hidLoopActive, false);
+            return nullptr;
+        }
+
+        NSDictionary *kbdMatch = @{
+            @(kIOHIDDeviceUsagePageKey): @(kHIDPage_GenericDesktop),
+            @(kIOHIDDeviceUsageKey): @(kHIDUsage_GD_Keyboard)
+        };
+        NSDictionary *keypadMatch = @{
+            @(kIOHIDDeviceUsagePageKey): @(kHIDPage_GenericDesktop),
+            @(kIOHIDDeviceUsageKey): @(kHIDUsage_GD_Keypad)
+        };
+        NSArray *matches = @[kbdMatch, keypadMatch];
+        IOHIDManagerSetDeviceMatchingMultiple(mgr, (__bridge CFArrayRef) matches);
+        IOHIDManagerRegisterInputValueCallback(mgr, hidInputValueCallback, nullptr);
+
+        CFRunLoopRef loop = CFRunLoopGetCurrent();
+        IOHIDManagerScheduleWithRunLoop(mgr, loop, kCFRunLoopDefaultMode);
+
+        IOReturn openRc = IOHIDManagerOpen(mgr, kIOHIDOptionsTypeNone);
+        if(openRc != kIOReturnSuccess)
+        {
+            IOHIDManagerUnscheduleFromRunLoop(mgr, loop, kCFRunLoopDefaultMode);
+            CFRelease(mgr);
+            atomic_store(&s_hidLoopActive, false);
+            return nullptr;
+        }
+
+        SpinLock_lock(&s_hidLock);
+        s_hidRunLoop = loop;
+        SpinLock_unlock(&s_hidLock);
+
+        Key_setRawHidActive(true);
+        atomic_store(&s_hidLoopActive, true);
+
+        while(!atomic_load(&s_hidStopRequested))
+            CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.25, false);
+
+        Key_setRawHidActive(false);
+
+        SpinLock_lock(&s_hidLock);
+        s_hidRunLoop = nullptr;
+        SpinLock_unlock(&s_hidLock);
+
+        IOHIDManagerUnscheduleFromRunLoop(mgr, loop, kCFRunLoopDefaultMode);
+        IOHIDManagerClose(mgr, kIOHIDOptionsTypeNone);
+        CFRelease(mgr);
+        atomic_store(&s_hidLoopActive, false);
+    }
+
+    return nullptr;
+}
+
+fn macOSWindow_syncLiveKeyHid()
+{
+    u32 watchCount = Key_liveWatchCount();
+
+    SpinLock_lock(&s_hidLock);
+    if(watchCount > 0u)
+    {
+        if(!s_hidThreadRunning)
+        {
+            IOHIDAccessType access = IOHIDCheckAccess(kIOHIDRequestTypeListenEvent);
+            if(access == kIOHIDAccessTypeGranted)
+            {
+                atomic_store(&s_hidStopRequested, false);
+                if(pthread_create(&s_hidThread, nullptr, hidReaderMain, nullptr) == 0)
+                    s_hidThreadRunning = true;
+            }
+        }
+        SpinLock_unlock(&s_hidLock);
+        return;
+    }
+
+    if(!s_hidThreadRunning)
+    {
+        SpinLock_unlock(&s_hidLock);
+        return;
+    }
+
+    atomic_store(&s_hidStopRequested, true);
+    CFRunLoopRef loop = s_hidRunLoop;
+    if(loop)
+        CFRunLoopStop(loop);
+
+    thread th = s_hidThread;
+    s_hidThreadRunning = false;
+    SpinLock_unlock(&s_hidLock);
+
+    u64 deadlineNs = NanoTime_now() + 250000000ULL;
+    while(atomic_load(&s_hidLoopActive) && NanoTime_now() < deadlineNs)
+        usleep(1000);
+
+    if(!atomic_load(&s_hidLoopActive))
+        pthread_join(th, nullptr);
+    else
+        pthread_detach(th);
 }
 
 #endif

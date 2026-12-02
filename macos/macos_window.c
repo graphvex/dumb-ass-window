@@ -1,6 +1,7 @@
 #include "vex.h"
 #include "macos_internal.h"
 #include "graphvex/window/nio/dumb_window_memory.h"
+#include "vexspoke/time/nanotime.h"
 
 #include <math.h>
 #include <string.h>
@@ -218,6 +219,7 @@ static fn macOSWindow_initDefaults(MacOSWindow *win, Window *window, bool ownsWi
     (*win).displayScale = 1.0f;
     (*win).physicalScale = 1.0f;
     (*win).refreshHz = 60.0f;
+    (*win).displayMetrics = WindowDisplayMetrics();
     (*win).screenMaxWidthPx = 1920;
     (*win).screenMaxHeightPx = 1080;
 
@@ -261,7 +263,7 @@ static fn macOSWindow_attachPlatform(MacOSWindow *win, Window *window)
     if(!win || !window)
         return;
 
-    macOSWindow_cocoaRefreshDisplayMetrics(win);
+    (discard) macOSWindow_cocoaRefreshDisplayMetrics(win);
     macOSWindow_cocoaEventAttach(win);
     macOSWindow_cocoaEffectAttach(win);
     macOSWindow_cocoaRefreshTrafficLights(win);
@@ -1041,7 +1043,38 @@ fn macOSWindow_refreshDisplayMetrics(MacOSWindow *win)
     if(!win)
         return;
 
-    macOSWindow_cocoaRefreshDisplayMetrics(win);
+    if(macOSWindow_cocoaRefreshDisplayMetrics(win))
+    {
+        WindowDisplayMetrics snap = macOSWindow_displayMetrics(win);
+        macOSWindow_fireScaleChanged(win, &snap);
+    }
+}
+
+;;SETTER
+bool macOSWindow_setDisplayMetricsSnapshot(MacOSWindow *win, const WindowDisplayMetrics *metrics)
+{
+    if(!win || !metrics)
+        return false;
+
+    if(!WindowDisplayMetrics_validate(metrics))
+        return false;
+
+    WindowDisplayMetrics prev = macOSWindow_displayMetrics(win);
+    bool changed = !WindowDisplayMetrics_equals(&prev, metrics);
+    (*win).displayMetrics = *metrics;
+    (*win).displayScale = WindowDisplayMetrics_osScale(metrics);
+    (*win).physicalScale = WindowDisplayMetrics_glassScale(metrics);
+    (*win).refreshHz = WindowDisplayMetrics_refreshHz(metrics);
+    return changed;
+}
+
+;;GETTER
+WindowDisplayMetrics macOSWindow_displayMetrics(const MacOSWindow *win)
+{
+    if(!win)
+        return WindowDisplayMetrics();
+
+    return (*win).displayMetrics;
 }
 
 ;;GETTER
@@ -1936,14 +1969,43 @@ fn macOSWindow_fireResize(MacOSWindow *win, u32 widthPx, u32 heightPx, f32 displ
         cb.onResize(cb.userdata, widthPx, heightPx, displayScale);
 }
 
+;;GETTER
+u64 macOSWindow_lastResizePaintNs(const MacOSWindow *win)
+{
+    if(!win)
+        return 0ULL;
+
+    return (*win).lastResizePaintNs;
+}
+
+;;SETTER
+fn macOSWindow_setLastResizePaintNs(MacOSWindow *win, u64 ns)
+{
+    if(!win)
+        return;
+
+    (*win).lastResizePaintNs = ns;
+}
+
 fn macOSWindow_fireResizePaint(MacOSWindow *win, u32 widthPx, u32 heightPx, f32 displayScale)
 {
     if(!win)
         return;
 
+    macOSWindow_setLastResizePaintNs(win, NanoTime_now());
     WindowEventCallbacks cb = macOSWindow_callbacksCopy(win);
     if(cb.onResizePaint)
         cb.onResizePaint(cb.userdata, widthPx, heightPx, displayScale);
+}
+
+fn macOSWindow_fireLiveResizeTick(MacOSWindow *win)
+{
+    if(!win)
+        return;
+
+    WindowEventCallbacks cb = macOSWindow_callbacksCopy(win);
+    if(cb.onLiveResizeTick)
+        cb.onLiveResizeTick(cb.userdata);
 }
 
 fn macOSWindow_fireMove(MacOSWindow *win, i32 x, i32 y)
@@ -2010,6 +2072,21 @@ fn macOSWindow_fireScreenChanged(MacOSWindow *win, f32 displayScale, f32 refresh
     WindowEventCallbacks cb = macOSWindow_callbacksCopy(win);
     if(cb.onScreenChanged)
         cb.onScreenChanged(cb.userdata, displayScale, refreshHz);
+}
+
+fn macOSWindow_fireScaleChanged(MacOSWindow *win, const WindowDisplayMetrics *metrics)
+{
+    if(!win || !metrics)
+        return;
+
+    if(!WindowDisplayMetrics_validate(metrics))
+        return;
+
+    (discard) macOSWindow_setDisplayMetricsSnapshot(win, metrics);
+    WindowDisplayMetrics snap = macOSWindow_displayMetrics(win);
+    WindowEventCallbacks cb = macOSWindow_callbacksCopy(win);
+    if(cb.onScaleChanged)
+        cb.onScaleChanged(cb.userdata, &snap);
 }
 
 fn macOSWindow_firePointer(MacOSWindow *win, f32 xPx, f32 yPx, u32 buttonMask)
@@ -2229,9 +2306,10 @@ fn macOSWindow_cocoaDetachCursorLock(MacOSWindow *win)
     (discard) win;
 }
 
-fn macOSWindow_cocoaRefreshDisplayMetrics(MacOSWindow *win)
+bool macOSWindow_cocoaRefreshDisplayMetrics(MacOSWindow *win)
 {
     (discard) win;
+    return false;
 }
 
 fn macOSWindow_cocoaRefreshTrafficLights(MacOSWindow *win)
@@ -2296,6 +2374,10 @@ bool macOSWindow_cocoaPumpStep()
 }
 
 fn macOSWindow_cocoaWake()
+{
+}
+
+fn macOSWindow_syncLiveKeyHid()
 {
 }
 

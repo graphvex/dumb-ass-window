@@ -490,6 +490,14 @@ f32 macOSWindow_displayScale(const MacOSWindow *win);
 f32 macOSWindow_physicalScale(const MacOSWindow *win);
 
 /**
+ * Returns the cold-cached 3-layer display scaling snapshot (Layer 1 OS
+ * logical, Layer 2 physical LCD glass, Layer 3 backing IOSurface pixels).
+ * @param win target MacOSWindow
+ * @return cached WindowDisplayMetrics snapshot
+ */
+WindowDisplayMetrics macOSWindow_displayMetrics(const MacOSWindow *win);
+
+/**
  * Returns the cached display refresh rate in Hz (e.g. 60.0f or 120.0f).
  * @param win target MacOSWindow
  * @return display refresh Hz
@@ -842,5 +850,13 @@ bool macOSWindow_isEventFullscreen(const MacOSWindow *win);
  * @return true during fullscreen Space transition
  */
 bool macOSWindow_isInFullscreenTransition(const MacOSWindow *win);
+
+/**
+ * Synchronizes the single shared focus-gated IOHIDManager live-key interrupt
+ * thread with Key_liveWatchCount(). Starts lazily only when at least one live
+ * key watcher is active and macOS Input Monitoring permission is already
+ * granted; stops cleanly when Key_liveWatchCount() reaches zero.
+ */
+fn macOSWindow_syncLiveKeyHid();
 
 #endif
