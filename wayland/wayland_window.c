@@ -475,6 +475,28 @@ f32 waylandWindow_displayScale(const WaylandWindow *win)
     return (*win).displayScale;
 }
 
+WindowDisplayMetrics waylandWindow_displayMetrics(const WaylandWindow *win)
+{
+    if(!win)
+        return WindowDisplayMetrics();
+
+    f32 scale = waylandWindow_displayScale(win);
+    if(!(scale > 0.0f))
+        scale = 1.0f;
+
+    u32 bw = waylandWindow_widthPx(win) > 0 ? (u32) waylandWindow_widthPx(win) : 1u;
+    u32 bh = waylandWindow_heightPx(win) > 0 ? (u32) waylandWindow_heightPx(win) : 1u;
+    u32 lw = (u32) ((f32) bw / scale + 0.5f);
+    u32 lh = (u32) ((f32) bh / scale + 0.5f);
+    if(lw == 0u)
+        lw = 1u;
+
+    if(lh == 0u)
+        lh = 1u;
+
+    return WindowDisplayMetrics(lw, lh, bw, bh, bw, bh, waylandWindow_refreshHz(win));
+}
+
 ;;GETTER
 f32 waylandWindow_refreshHz(const WaylandWindow *win)
 {

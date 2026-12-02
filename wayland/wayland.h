@@ -117,6 +117,7 @@ fn waylandWindow_setCursorType(WaylandWindow *win, WindowCursorType type);
 WindowCursorType waylandWindow_cursorType(const WaylandWindow *win);
 
 f32 waylandWindow_displayScale(const WaylandWindow *win);
+WindowDisplayMetrics waylandWindow_displayMetrics(const WaylandWindow *win);
 f32 waylandWindow_refreshHz(const WaylandWindow *win);
 
 fn waylandWindow_setCallbacks(WaylandWindow *win, const WindowEventCallbacks *callbacks);
