@@ -47,10 +47,11 @@ Borrows: lib (`vex.h`), re (`Memory_*`), lifetime (`Window`), vexspoke, graphvex
 
 * Every resize step (live drag, macOS Fill, Zoom, Tile, Fullscreen) fires `onResizePaint` synchronously on Thread 0 inside AppKit's open `CATransaction`. Thread 0 pauses inside that callback, paints the exact `(widthPx, heightPx)` viewport on the GPU, binds the finished `IOSurface` + top-left `CALayer.contentsRect` inline, and returns so WindowServer commits frame geometry and matching pixels atomically.
 * Main resizable windows allocate screen-sized `IOSurface` backings once (`screenMaxWidthPx` x `screenMaxHeightPx`) and crop them top-left via `CALayer.contentsRect` with `masksToBounds = NO` so resize never reallocates GPU surfaces or triggers dynamic clip masks.
+* While AppKit holds Thread 0 inside its modal `NSEventTrackingRunLoopMode` / `NSModalPanelRunLoopMode` loop (live resize stationary frames, trackpad tap-to-drag / drag-lock release, titlebar dragging, native menus), a `CFRunLoopObserver` unpauses a per-window `CADisplayLink` scheduled exclusively on those modal tracking modes and re-pauses it the instant control returns to `NSDefaultRunLoopMode` (`pumpWithUntilDate`). It strictly yields whenever `setFrameSize:` already painted that vsync or a resize step is pending, firing `onLiveResizeTick` only on stationary vsyncs so animations, videos, and 3D scenes stay seamless across drag and release without racing AppKit's resize `CATransaction`.
 
 ### Zero Timers, Zero Flush Law
 
-* No `NSTimer`, watchdog, or poll in this repo. Present-on-demand: work happens because something changed.
+* No `NSTimer`, `CFRunLoopTimer`, watchdog, or poll in this repo. Present-on-demand: work happens because something changed (with the sole display-synced exception of the `NSEventTrackingRunLoopMode`-only `CADisplayLink` during active live resize, which does zero GPU work when nothing is animating).
 * No `[CATransaction flush]` inside `setFrameSize:` or resize steps. Off Thread 0, no AppKit calls at all.
 * Teardown waits are bounded (250 ms); never an unbounded `pthread_join`.
 
