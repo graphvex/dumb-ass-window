@@ -218,6 +218,7 @@ f32 WindowDisplayMetrics_edrHeadroom(const WindowDisplayMetrics *metrics);
  * fn onResize            - content size changed in physical pixels and display scale
  * fn onResizePaint       - synchronous repaint hook during live resize
  * fn onLiveResizeTick    - vsync-paced stationary tick during live resize when size did not change
+ * fn onVsyncTick         - display-vsync tick while interactive vsync demand is active
  * fn onMove              - window origin changed in physical pixels
  * fn onFocusChanged      - keyboard focus gained (true) or lost (false)
  * fn onOcclusionChanged  - window became visible (true) or occluded (false)
@@ -241,6 +242,7 @@ typedef struct WindowEventCallbacks {
     fn (*onResize)(any userdata, u32 widthPx, u32 heightPx, f32 displayScale);
     fn (*onResizePaint)(any userdata, u32 widthPx, u32 heightPx, f32 displayScale);
     fn (*onLiveResizeTick)(any userdata);
+    fn (*onVsyncTick)(any userdata);
     fn (*onMove)(any userdata, i32 x, i32 y);
     fn (*onFocusChanged)(any userdata, bool focused);
     fn (*onOcclusionChanged)(any userdata, bool visible);

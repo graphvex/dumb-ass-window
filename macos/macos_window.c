@@ -1880,6 +1880,36 @@ fn macOSWindow_wake()
     macOSWindow_cocoaWake();
 }
 
+;;SETTER
+static fn macOSWindow_storeVsyncActive(MacOSWindow win, bool active)
+{
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).vsyncActive = active;
+}
+
+bool macOSWindow_setVsyncActive(MacOSWindow win, bool active)
+{
+    if(!win.pointer || win.pointer == FREED)
+        return false;
+
+    bool live = macOSWindow_cocoaSetVsyncActive(win, active);
+    macOSWindow_storeVsyncActive(win, live);
+    return live;
+}
+
+;;GETTER
+bool macOSWindow_isVsyncActive(MacOSWindow win)
+{
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
+        return false;
+
+    return (*x).vsyncActive;
+}
+
 ;;GETTER
 bool macOSWindow_shouldClose(MacOSWindow win)
 {
@@ -2142,6 +2172,16 @@ fn macOSWindow_fireLiveResizeTick(MacOSWindow win)
     WindowEventCallbacks cb = macOSWindow_callbacksCopy(win);
     if(cb.onLiveResizeTick)
         cb.onLiveResizeTick(cb.userdata);
+}
+
+fn macOSWindow_fireVsyncTick(MacOSWindow win)
+{
+    if(!win.pointer || win.pointer == FREED)
+        return;
+
+    WindowEventCallbacks cb = macOSWindow_callbacksCopy(win);
+    if(cb.onVsyncTick)
+        cb.onVsyncTick(cb.userdata);
 }
 
 fn macOSWindow_fireMove(MacOSWindow win, i32 x, i32 y)
@@ -2511,6 +2551,13 @@ bool macOSWindow_cocoaPumpStep()
 
 fn macOSWindow_cocoaWake()
 {
+}
+
+bool macOSWindow_cocoaSetVsyncActive(MacOSWindow win, bool active)
+{
+    (discard) win;
+    (discard) active;
+    return false;
 }
 
 fn macOSWindow_syncLiveKeyHid()

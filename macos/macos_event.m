@@ -765,7 +765,9 @@ static fn ensureAppDelegate()
 @interface MacOSWindowDelegate : NSObject <NSWindowDelegate>
 @property (nonatomic, assign) MacOSWindow owner;
 @property (nonatomic, strong) CADisplayLink *liveResizeDisplayLink;
+@property (nonatomic, assign) bool vsyncRequested;
 - (fn)resumeTrackingDisplayLink:(NSWindow*) nsWin;
+- (bool)setVsyncActive:(bool)active forWindow:(NSWindow*) nsWin;
 - (fn)pauseTrackingDisplayLink;
 - (fn)stopLiveResizeDisplayLink;
 @end
@@ -794,6 +796,7 @@ static fn ensureAppDelegate()
             if(link)
             {
                 self.liveResizeDisplayLink = link;
+                [link addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSDefaultRunLoopMode];
                 [link addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSEventTrackingRunLoopMode];
                 [link addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSModalPanelRunLoopMode];
             }
@@ -801,14 +804,38 @@ static fn ensureAppDelegate()
     }
 }
 
+- (bool)setVsyncActive:(bool)active forWindow:(NSWindow*) nsWin
+{
+    self.vsyncRequested = active;
+    if(active)
+    {
+        [self resumeTrackingDisplayLink:nsWin];
+        return self.liveResizeDisplayLink != nil;
+    }
+
+    MacOSWindow win = self.owner;
+    bool inResize = (win.pointer && win.pointer != FREED) && macOSWindow_isInLiveResize(win);
+    if(!s_trackingLinkActive && !inResize)
+    {
+        if(self.liveResizeDisplayLink && ![self.liveResizeDisplayLink isPaused])
+            [self.liveResizeDisplayLink setPaused:YES];
+    }
+
+    return false;
+}
+
 - (fn)pauseTrackingDisplayLink
 {
+    if(self.vsyncRequested)
+        return;
+
     if(self.liveResizeDisplayLink && ![self.liveResizeDisplayLink isPaused])
         [self.liveResizeDisplayLink setPaused:YES];
 }
 
 - (fn)stopLiveResizeDisplayLink
 {
+    self.vsyncRequested = false;
     if(self.liveResizeDisplayLink)
     {
         [self.liveResizeDisplayLink invalidate];
@@ -816,7 +843,7 @@ static fn ensureAppDelegate()
     }
 }
 
-;;INTENTION("Fires on Thread 0 exclusively in NSEventTrackingRunLoopMode / NSModalPanelRunLoopMode while AppKit blocks Frame_run (live resize, trackpad tap-to-drag / drag-lock release, titlebar move, menu tracking). Yields whenever MacOSSurfaceView -setFrameSize: already painted this vsync or a resize step is pending.")
+;;INTENTION("Unified Thread-0 display-vsync callback. In tracking/live-resize modes yields when setFrameSize: already painted this vsync and fires onLiveResizeTick; in NSDefaultRunLoopMode fires onVsyncTick only if explicitly requested.")
 - (fn)onLiveResizeDisplayLink:(CADisplayLink*) link
 {
     MacOSWindow win = self.owner;
@@ -824,37 +851,41 @@ static fn ensureAppDelegate()
         return;
 
     bool inResize = macOSWindow_isInLiveResize(win);
-    if(!s_trackingLinkActive && !inResize)
-        return;
-
-    if(inResize)
+    if(s_trackingLinkActive || inResize)
     {
-        any rawSurfView = macOSWindow_surfaceView(win);
-        NSView *surfView = rawSurfView ? (__bridge NSView*) rawSurfView : nil;
-        if(surfView)
+        if(inResize)
         {
-            NSRect backing = [surfView convertRectToBacking:[surfView bounds]];
-            u32 wPx = (u32) lround((d64) backing.size.width);
-            u32 hPx = (u32) lround((d64) backing.size.height);
-            if((i32) wPx != macOSWindow_widthPx(win) || (i32) hPx != macOSWindow_heightPx(win))
-                return;
+            any rawSurfView = macOSWindow_surfaceView(win);
+            NSView *surfView = rawSurfView ? (__bridge NSView*) rawSurfView : nil;
+            if(surfView)
+            {
+                NSRect backing = [surfView convertRectToBacking:[surfView bounds]];
+                u32 wPx = (u32) lround((d64) backing.size.width);
+                u32 hPx = (u32) lround((d64) backing.size.height);
+                if((i32) wPx != macOSWindow_widthPx(win) || (i32) hPx != macOSWindow_heightPx(win))
+                    return;
+            }
         }
-    }
 
-    u64 nowNs = NanoTime_now();
-    u64 lastPaintNs = macOSWindow_lastResizePaintNs(win);
-    d64 intervalSec = (d64) [link targetTimestamp] - (d64) [link timestamp];
-    if(intervalSec < 0.004 || intervalSec > 0.025)
-    {
-        f32 hz = macOSWindow_refreshHz(win);
-        intervalSec = hz > 1.0f ? (1.0 / (d64) hz) : (1.0 / 60.0);
-    }
+        u64 nowNs = NanoTime_now();
+        u64 lastPaintNs = macOSWindow_lastResizePaintNs(win);
+        d64 intervalSec = (d64) [link targetTimestamp] - (d64) [link timestamp];
+        if(intervalSec < 0.004 || intervalSec > 0.025)
+        {
+            f32 hz = macOSWindow_refreshHz(win);
+            intervalSec = hz > 1.0f ? (1.0 / (d64) hz) : (1.0 / 60.0);
+        }
 
-    u64 guardNs = (u64) llround(intervalSec * 750000000.0);
-    if(lastPaintNs > 0ULL && nowNs > lastPaintNs && (nowNs - lastPaintNs) < guardNs)
+        u64 guardNs = (u64) llround(intervalSec * 750000000.0);
+        if(lastPaintNs > 0ULL && nowNs > lastPaintNs && (nowNs - lastPaintNs) < guardNs)
+            return;
+
+        macOSWindow_fireLiveResizeTick(win);
         return;
+    }
 
-    macOSWindow_fireLiveResizeTick(win);
+    if(self.vsyncRequested)
+        macOSWindow_fireVsyncTick(win);
 }
 
 - (BOOL)windowShouldClose:(NSWindow*) sender
@@ -1371,6 +1402,7 @@ static bool pumpWithUntilDate(NSDate *untilDate)
             processed = true;
         }
 
+        atomic_store(&s_wakePending, false);
         [NSApp updateWindows];
         pauseAllTrackingDisplayLinks();
 
@@ -1395,6 +1427,27 @@ bool macOSWindow_cocoaPump(u64 timeoutNs)
 bool macOSWindow_cocoaPumpStep()
 {
     return macOSWindow_cocoaPump(0);
+}
+
+bool macOSWindow_cocoaSetVsyncActive(MacOSWindow win, bool active)
+{
+    if(!win.pointer || win.pointer == FREED)
+        return false;
+
+    any rawBridge = macOSWindow_eventBridge(win);
+    any handle = macOSWindow_nativeHandle(win);
+    if(!rawBridge || !handle)
+        return false;
+
+    @autoreleasepool
+    {
+        MacOSEventBridge *bridge = (__bridge MacOSEventBridge*) rawBridge;
+        NSWindow *nsWin = (__bridge NSWindow*) handle;
+        if(!bridge.delegate)
+            return false;
+
+        return [bridge.delegate setVsyncActive:active forWindow:nsWin];
+    }
 }
 
 fn macOSWindow_cocoaWake()

@@ -768,6 +768,23 @@ bool macOSWindow_pumpStep();
 fn macOSWindow_wake();
 
 /**
+ * Enables or pauses display-vsync CADisplayLink pacing on NSDefaultRunLoopMode
+ * for smooth high-rate interactive presentation (60/120 Hz ProMotion). Paused
+ * at 0% CPU when inactive.
+ * @param win    target MacOSWindow
+ * @param active true to run display-vsync callbacks, false to pause
+ * @return true when a hardware CADisplayLink is actively driving vsync ticks
+ */
+bool macOSWindow_setVsyncActive(MacOSWindow win, bool active);
+
+/**
+ * Returns whether hardware display-vsync CADisplayLink pacing is active.
+ * @param win target MacOSWindow
+ * @return true when vsync pacing is active
+ */
+bool macOSWindow_isVsyncActive(MacOSWindow win);
+
+/**
  * Returns true once the user or OS has requested window close (or Cmd+Q).
  * @param win target MacOSWindow
  * @return true when close has been latched

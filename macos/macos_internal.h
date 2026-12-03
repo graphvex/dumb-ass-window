@@ -83,6 +83,7 @@ typedef struct MacOSWindowSlot {
  * _Atomic bool fullscreenTransition  - true while entering or exiting fullscreen
  * _Atomic u32 handoffDepth           - refcounted live-resize / fullscreen handoff depth
  * u64 lastResizePaintNs              - monotonic ns timestamp of last synchronous resize paint
+ * bool vsyncActive                   - true while hardware CADisplayLink vsync pacing is active
  */
 struct MacOSWindowData {
     Window window;
@@ -149,6 +150,7 @@ struct MacOSWindowData {
     _Atomic bool fullscreenTransition;
     _Atomic u32 handoffDepth;
     u64 lastResizePaintNs;
+    bool vsyncActive;
 };
 
 /* Internal getters and setters used by macOS Cocoa sub-files */
@@ -192,6 +194,7 @@ fn macOSWindow_fireClosed(MacOSWindow win);
 fn macOSWindow_fireResize(MacOSWindow win, u32 widthPx, u32 heightPx, f32 displayScale);
 fn macOSWindow_fireResizePaint(MacOSWindow win, u32 widthPx, u32 heightPx, f32 displayScale);
 fn macOSWindow_fireLiveResizeTick(MacOSWindow win);
+fn macOSWindow_fireVsyncTick(MacOSWindow win);
 fn macOSWindow_fireMove(MacOSWindow win, i32 x, i32 y);
 fn macOSWindow_fireFocusChanged(MacOSWindow win, bool focused);
 fn macOSWindow_fireOcclusionChanged(MacOSWindow win, bool visible);
@@ -255,5 +258,6 @@ bool macOSWindow_cocoaWaitEvents();
 bool macOSWindow_cocoaPump(u64 timeoutNs);
 bool macOSWindow_cocoaPumpStep();
 fn macOSWindow_cocoaWake();
+bool macOSWindow_cocoaSetVsyncActive(MacOSWindow win, bool active);
 
 #endif
