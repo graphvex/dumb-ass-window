@@ -67,9 +67,9 @@
  * ============================================================================
  */
 
-static MacOSWindow *s_cursorLockOwner = nullptr;
+static MacOSWindowData *s_cursorLockOwner = nullptr;
 
-static NSWindow *resolveNSWindow(const MacOSWindow *win)
+static NSWindow *resolveNSWindow(MacOSWindow win)
 {
     any handle = macOSWindow_nativeHandle(win);
     if(!handle)
@@ -78,7 +78,7 @@ static NSWindow *resolveNSWindow(const MacOSWindow *win)
     return (__bridge NSWindow*) handle;
 }
 
-static f32 safeScaleForWindow(const MacOSWindow *win, NSWindow *nsWin)
+static f32 safeScaleForWindow(MacOSWindow win, NSWindow *nsWin)
 {
     WindowDisplayMetrics m = macOSWindow_displayMetrics(win);
     if(WindowDisplayMetrics_validate(&m))
@@ -111,7 +111,7 @@ static f32 safeScaleForWindow(const MacOSWindow *win, NSWindow *nsWin)
     return 1.0f;
 }
 
-fn macOSWindow_cocoaApplyTitle(MacOSWindow *win)
+fn macOSWindow_cocoaApplyTitle(MacOSWindow win)
 {
     @autoreleasepool
     {
@@ -128,7 +128,7 @@ fn macOSWindow_cocoaApplyTitle(MacOSWindow *win)
     }
 }
 
-fn macOSWindow_cocoaApplySizePx(MacOSWindow *win)
+fn macOSWindow_cocoaApplySizePx(MacOSWindow win)
 {
     @autoreleasepool
     {
@@ -150,7 +150,7 @@ fn macOSWindow_cocoaApplySizePx(MacOSWindow *win)
     }
 }
 
-fn macOSWindow_cocoaApplyMinSizePx(MacOSWindow *win)
+fn macOSWindow_cocoaApplyMinSizePx(MacOSWindow win)
 {
     @autoreleasepool
     {
@@ -173,7 +173,7 @@ fn macOSWindow_cocoaApplyMinSizePx(MacOSWindow *win)
     }
 }
 
-fn macOSWindow_cocoaApplyMaxSizePx(MacOSWindow *win)
+fn macOSWindow_cocoaApplyMaxSizePx(MacOSWindow win)
 {
     @autoreleasepool
     {
@@ -196,7 +196,7 @@ fn macOSWindow_cocoaApplyMaxSizePx(MacOSWindow *win)
     }
 }
 
-fn macOSWindow_cocoaApplyOrigin(MacOSWindow *win)
+fn macOSWindow_cocoaApplyOrigin(MacOSWindow win)
 {
     @autoreleasepool
     {
@@ -211,7 +211,7 @@ fn macOSWindow_cocoaApplyOrigin(MacOSWindow *win)
     }
 }
 
-fn macOSWindow_cocoaApplyVisible(MacOSWindow *win)
+fn macOSWindow_cocoaApplyVisible(MacOSWindow win)
 {
     @autoreleasepool
     {
@@ -237,7 +237,7 @@ fn macOSWindow_cocoaApplyVisible(MacOSWindow *win)
     }
 }
 
-fn macOSWindow_cocoaFocus(MacOSWindow *win)
+fn macOSWindow_cocoaFocus(MacOSWindow win)
 {
     @autoreleasepool
     {
@@ -257,7 +257,7 @@ fn macOSWindow_cocoaFocus(MacOSWindow *win)
     }
 }
 
-bool macOSWindow_cocoaIsFocused(const MacOSWindow *win)
+bool macOSWindow_cocoaIsFocused(MacOSWindow win)
 {
     @autoreleasepool
     {
@@ -269,7 +269,7 @@ bool macOSWindow_cocoaIsFocused(const MacOSWindow *win)
     }
 }
 
-static NSWindowStyleMask buildStyleMask(const MacOSWindow *win)
+static NSWindowStyleMask buildStyleMask(MacOSWindow win)
 {
     WindowDecoration deco = macOSWindow_decoration(win);
     bool resizable = macOSWindow_isResizable(win);
@@ -296,7 +296,7 @@ static NSWindowStyleMask buildStyleMask(const MacOSWindow *win)
     return mask;
 }
 
-fn macOSWindow_cocoaApplyDecoration(MacOSWindow *win)
+fn macOSWindow_cocoaApplyDecoration(MacOSWindow win)
 {
     @autoreleasepool
     {
@@ -334,7 +334,7 @@ fn macOSWindow_cocoaApplyDecoration(MacOSWindow *win)
     }
 }
 
-fn macOSWindow_cocoaApplyResizable(MacOSWindow *win)
+fn macOSWindow_cocoaApplyResizable(MacOSWindow win)
 {
     @autoreleasepool
     {
@@ -356,7 +356,7 @@ fn macOSWindow_cocoaApplyResizable(MacOSWindow *win)
     }
 }
 
-fn macOSWindow_cocoaApplyOpacity(MacOSWindow *win)
+fn macOSWindow_cocoaApplyOpacity(MacOSWindow win)
 {
     @autoreleasepool
     {
@@ -368,7 +368,7 @@ fn macOSWindow_cocoaApplyOpacity(MacOSWindow *win)
     }
 }
 
-fn macOSWindow_cocoaApplyOpaque(MacOSWindow *win)
+fn macOSWindow_cocoaApplyOpaque(MacOSWindow win)
 {
     @autoreleasepool
     {
@@ -389,7 +389,7 @@ fn macOSWindow_cocoaApplyOpaque(MacOSWindow *win)
     }
 }
 
-fn macOSWindow_cocoaApplyShadow(MacOSWindow *win)
+fn macOSWindow_cocoaApplyShadow(MacOSWindow win)
 {
     @autoreleasepool
     {
@@ -401,7 +401,7 @@ fn macOSWindow_cocoaApplyShadow(MacOSWindow *win)
     }
 }
 
-fn macOSWindow_cocoaApplyAlwaysOnTop(MacOSWindow *win)
+fn macOSWindow_cocoaApplyAlwaysOnTop(MacOSWindow win)
 {
     @autoreleasepool
     {
@@ -413,7 +413,7 @@ fn macOSWindow_cocoaApplyAlwaysOnTop(MacOSWindow *win)
     }
 }
 
-fn macOSWindow_cocoaApplyMovableByBackground(MacOSWindow *win)
+fn macOSWindow_cocoaApplyMovableByBackground(MacOSWindow win)
 {
     @autoreleasepool
     {
@@ -425,7 +425,7 @@ fn macOSWindow_cocoaApplyMovableByBackground(MacOSWindow *win)
     }
 }
 
-fn macOSWindow_cocoaApplyClickThrough(MacOSWindow *win)
+fn macOSWindow_cocoaApplyClickThrough(MacOSWindow win)
 {
     @autoreleasepool
     {
@@ -437,7 +437,7 @@ fn macOSWindow_cocoaApplyClickThrough(MacOSWindow *win)
     }
 }
 
-fn macOSWindow_cocoaApplySharingAllowed(MacOSWindow *win)
+fn macOSWindow_cocoaApplySharingAllowed(MacOSWindow win)
 {
     @autoreleasepool
     {
@@ -451,7 +451,7 @@ fn macOSWindow_cocoaApplySharingAllowed(MacOSWindow *win)
     }
 }
 
-fn macOSWindow_cocoaApplyFullscreen(MacOSWindow *win, bool fullscreen)
+fn macOSWindow_cocoaApplyFullscreen(MacOSWindow win, bool fullscreen)
 {
     @autoreleasepool
     {
@@ -465,7 +465,7 @@ fn macOSWindow_cocoaApplyFullscreen(MacOSWindow *win, bool fullscreen)
     }
 }
 
-fn macOSWindow_cocoaToggleFullscreen(MacOSWindow *win)
+fn macOSWindow_cocoaToggleFullscreen(MacOSWindow win)
 {
     @autoreleasepool
     {
@@ -477,7 +477,7 @@ fn macOSWindow_cocoaToggleFullscreen(MacOSWindow *win)
     }
 }
 
-bool macOSWindow_cocoaIsFullscreen(const MacOSWindow *win)
+bool macOSWindow_cocoaIsFullscreen(MacOSWindow win)
 {
     @autoreleasepool
     {
@@ -489,7 +489,7 @@ bool macOSWindow_cocoaIsFullscreen(const MacOSWindow *win)
     }
 }
 
-fn macOSWindow_cocoaMinimize(MacOSWindow *win)
+fn macOSWindow_cocoaMinimize(MacOSWindow win)
 {
     @autoreleasepool
     {
@@ -502,7 +502,7 @@ fn macOSWindow_cocoaMinimize(MacOSWindow *win)
     }
 }
 
-fn macOSWindow_cocoaRestore(MacOSWindow *win)
+fn macOSWindow_cocoaRestore(MacOSWindow win)
 {
     @autoreleasepool
     {
@@ -515,7 +515,7 @@ fn macOSWindow_cocoaRestore(MacOSWindow *win)
     }
 }
 
-bool macOSWindow_cocoaIsMinimized(const MacOSWindow *win)
+bool macOSWindow_cocoaIsMinimized(MacOSWindow win)
 {
     @autoreleasepool
     {
@@ -527,7 +527,7 @@ bool macOSWindow_cocoaIsMinimized(const MacOSWindow *win)
     }
 }
 
-fn macOSWindow_cocoaAttachChild(MacOSWindow *parent, MacOSWindow *child)
+fn macOSWindow_cocoaAttachChild(MacOSWindow parent, MacOSWindow child)
 {
     @autoreleasepool
     {
@@ -540,7 +540,7 @@ fn macOSWindow_cocoaAttachChild(MacOSWindow *parent, MacOSWindow *child)
     }
 }
 
-fn macOSWindow_cocoaDetachChild(MacOSWindow *parent, MacOSWindow *child)
+fn macOSWindow_cocoaDetachChild(MacOSWindow parent, MacOSWindow child)
 {
     @autoreleasepool
     {
@@ -553,7 +553,7 @@ fn macOSWindow_cocoaDetachChild(MacOSWindow *parent, MacOSWindow *child)
     }
 }
 
-fn macOSWindow_cocoaApplyCursorType(MacOSWindow *win)
+fn macOSWindow_cocoaApplyCursorType(MacOSWindow win)
 {
     @autoreleasepool
     {
@@ -601,18 +601,18 @@ fn macOSWindow_cocoaApplyCursorType(MacOSWindow *win)
     }
 }
 
-fn macOSWindow_cocoaApplyCursorLocked(MacOSWindow *win)
+fn macOSWindow_cocoaApplyCursorLocked(MacOSWindow win)
 {
     @autoreleasepool
     {
         bool locked = macOSWindow_isCursorLocked(win);
         if(locked)
         {
-            s_cursorLockOwner = win;
+            s_cursorLockOwner = win.pointer;
             CGAssociateMouseAndMouseCursorPosition(false);
             [NSCursor hide];
         }
-        else if(s_cursorLockOwner == win)
+        else if(s_cursorLockOwner == win.pointer)
         {
             s_cursorLockOwner = nullptr;
             CGAssociateMouseAndMouseCursorPosition(true);
@@ -621,9 +621,9 @@ fn macOSWindow_cocoaApplyCursorLocked(MacOSWindow *win)
     }
 }
 
-fn macOSWindow_cocoaDetachCursorLock(MacOSWindow *win)
+fn macOSWindow_cocoaDetachCursorLock(MacOSWindow win)
 {
-    if(!win || s_cursorLockOwner != win)
+    if(!win.pointer || win.pointer == FREED || s_cursorLockOwner != win.pointer)
         return;
 
     @autoreleasepool
@@ -737,9 +737,9 @@ static WindowDisplayMetrics queryDisplayMetricsForScreen(NSScreen *screen, f32 f
     return out;
 }
 
-bool macOSWindow_cocoaRefreshDisplayMetrics(MacOSWindow *win)
+bool macOSWindow_cocoaRefreshDisplayMetrics(MacOSWindow win)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return false;
 
     bool changed = false;

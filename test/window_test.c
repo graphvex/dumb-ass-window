@@ -191,15 +191,18 @@ static fn onTestLiveResizeChanged(any userdata, bool inLiveResize)
 
 static fn testMacOSWindowCore()
 {
-    MacOSWindow *headless = macOSWindow(nullptr);
-    checkTrue(headless != nullptr, "macOSWindow(nullptr) constructs headless state");
-    checkTrue(macOSWindow_window(headless) == nullptr, "headless window handle is nullptr");
+    Window emptyWin;
+    emptyWin.id = 0u;
+    emptyWin.pointer = nullptr;
+    MacOSWindow headless = macOSWindow(emptyWin);
+    checkTrue(headless.pointer != nullptr && headless.pointer != FREED, "macOSWindow(empty) constructs headless state");
+    checkTrue(macOSWindow_window(headless).pointer == nullptr, "headless window handle is nullptr");
     checkTrue(macOSWindow_nativeHandle(headless) == nullptr, "headless native handle is nullptr");
-    macOSWindow_destroy(headless);
+    macOSWindow_destroy(&headless);
 
-    MacOSWindow *win = macOSWindow("MacOS Core Test", 960, 640);
-    checkTrue(win != nullptr, "macOSWindow(title, w, h) constructed");
-    checkTrue(macOSWindow_window(win) != nullptr, "owns lifetime Window");
+    MacOSWindow win = macOSWindow("MacOS Core Test", 960, 640);
+    checkTrue(win.pointer != nullptr && win.pointer != FREED, "macOSWindow(title, w, h) constructed");
+    checkTrue(macOSWindow_window(win).pointer != nullptr, "owns lifetime Window");
     checkTrue(string_equals(macOSWindow_title(win), "MacOS Core Test"), "initial title matches");
     checkTrue(macOSWindow_widthPx(win) == 960, "initial width matches");
     checkTrue(macOSWindow_heightPx(win) == 640, "initial height matches");
@@ -254,13 +257,13 @@ static fn testMacOSWindowCore()
     checkTrue(macOSWindow_screenMaxWidthPx(win) > 0, "screenMaxWidthPx positive");
     checkTrue(macOSWindow_screenMaxHeightPx(win) > 0, "screenMaxHeightPx positive");
 
-    macOSWindow_destroy(win);
+    macOSWindow_destroy(&win);
 }
 
 static fn testMacOSTrafficLights()
 {
-    MacOSWindow *win = macOSWindow("Traffic Light Test", 800, 500);
-    checkTrue(win != nullptr, "traffic light test window constructed");
+    MacOSWindow win = macOSWindow("Traffic Light Test", 800, 500);
+    checkTrue(win.pointer != nullptr && win.pointer != FREED, "traffic light test window constructed");
 
     checkTrue(macOSWindow_isTrafficLightEnabled(win, MACOS_TRAFFIC_LIGHT_CLOSE), "close enabled by default");
     checkTrue(macOSWindow_isTrafficLightEnabled(win, MACOS_TRAFFIC_LIGHT_MINIMIZE), "minimize enabled by default");
@@ -325,13 +328,13 @@ static fn testMacOSTrafficLights()
     checkTrue(macOSWindow_trafficLightIndex(win, MACOS_TRAFFIC_LIGHT_MINIMIZE) == 1, "reset restores minimize slot 1");
     checkTrue(macOSWindow_trafficLightIndex(win, MACOS_TRAFFIC_LIGHT_ZOOM) == 2, "reset restores zoom slot 2");
 
-    macOSWindow_destroy(win);
+    macOSWindow_destroy(&win);
 }
 
 static fn testMacOSEffects()
 {
-    MacOSWindow *win = macOSWindow("Effect Test", 720, 480);
-    checkTrue(win != nullptr, "effect test window constructed");
+    MacOSWindow win = macOSWindow("Effect Test", 720, 480);
+    checkTrue(win.pointer != nullptr && win.pointer != FREED, "effect test window constructed");
 
 #if defined(VEX_PLATFORM_APPLE)
     checkTrue(macOSWindow_surfaceView(win) != nullptr, "surface view attached");
@@ -369,13 +372,13 @@ static fn testMacOSEffects()
     macOSWindow_setBackdrop(win, MACOS_BACKDROP_OPAQUE);
     checkTrue(macOSWindow_backdrop(win) == MACOS_BACKDROP_OPAQUE, "opaque backdrop restored");
 
-    macOSWindow_destroy(win);
+    macOSWindow_destroy(&win);
 }
 
 static fn testMacOSEvents()
 {
-    MacOSWindow *win = macOSWindow("Event Test", 640, 480);
-    checkTrue(win != nullptr, "event test window constructed");
+    MacOSWindow win = macOSWindow("Event Test", 640, 480);
+    checkTrue(win.pointer != nullptr && win.pointer != FREED, "event test window constructed");
 
     WindowTestCounters counters;
     memset(&counters, 0, sizeof(counters));
@@ -423,7 +426,7 @@ static fn testMacOSEvents()
     macOSWindow_wake();
     macOSWindow_pumpStep();
 
-    macOSWindow_destroy(win);
+    macOSWindow_destroy(&win);
 }
 
 static fn testDisplayMetricsThreeLayerPass()
@@ -468,19 +471,22 @@ static fn testDisplayMetricsThreeLayerPass()
     checkTrue(!WindowDisplayMetrics_validate(&zeroBad), "zero logicalWidth rejected by validator");
     checkTrue(!WindowDisplayMetrics_validate(nullptr), "nullptr rejected by validator");
 
-    MacOSWindow *win = macOSWindow("Display Metrics Live", 640, 480);
-    checkTrue(win != nullptr, "display metrics live window constructed");
+    MacOSWindow win = macOSWindow("Display Metrics Live", 640, 480);
+    checkTrue(win.pointer != nullptr && win.pointer != FREED, "display metrics live window constructed");
     WindowDisplayMetrics live = macOSWindow_displayMetrics(win);
     checkTrue(WindowDisplayMetrics_validate(&live), "live MacOSWindow displayMetrics valid");
     checkTrue(fabsf(WindowDisplayMetrics_uiToGlass(&live, 20.0f, true) - 20.0f) < 0.001f,
               "live MacOSWindow agnostic 20 UI units maps to 20.0 glass px");
-    macOSWindow_destroy(win);
+    macOSWindow_destroy(&win);
 }
 
 static fn testWin32WindowContract()
 {
-    Win32Window *win = win32Window(nullptr);
-    checkTrue(win != nullptr, "win32Window(nullptr) constructed");
+    Window emptyWin;
+    emptyWin.id = 0u;
+    emptyWin.pointer = nullptr;
+    Win32Window win = win32Window(emptyWin);
+    checkTrue(win.pointer != nullptr && win.pointer != FREED, "win32Window(empty) constructed");
     win32Window_setTitle(win, "Win32 Contract");
     checkTrue(string_equals(win32Window_title(win), "Win32 Contract"), "win32 title stored");
 
@@ -503,13 +509,16 @@ static fn testWin32WindowContract()
     win32Window_endHandoff(win);
     checkTrue(!win32Window_isInLiveResize(win), "win32 handoff ended");
 
-    win32Window_destroy(win);
+    win32Window_destroy(&win);
 }
 
 static fn testWaylandWindowContract()
 {
-    WaylandWindow *win = waylandWindow(nullptr);
-    checkTrue(win != nullptr, "waylandWindow(nullptr) constructed");
+    Window emptyWin;
+    emptyWin.id = 0u;
+    emptyWin.pointer = nullptr;
+    WaylandWindow win = waylandWindow(emptyWin);
+    checkTrue(win.pointer != nullptr && win.pointer != FREED, "waylandWindow(empty) constructed");
 
     waylandWindow_setTitle(win, "Wayland Contract");
     checkTrue(string_equals(waylandWindow_title(win), "Wayland Contract"), "wayland title stored");
@@ -528,7 +537,7 @@ static fn testWaylandWindowContract()
     waylandWindow_endHandoff(win);
     checkTrue(!waylandWindow_isInLiveResize(win), "wayland handoff ended");
 
-    waylandWindow_destroy(win);
+    waylandWindow_destroy(&win);
 }
 
 i32 main()

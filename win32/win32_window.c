@@ -1,6 +1,7 @@
 #include "vex.h"
 #include "win32_internal.h"
 #include "graphvex/window/nio/dumb_window_memory.h"
+#include "re/type/re_type.h"
 
 #include <math.h>
 #include <string.h>
@@ -76,33 +77,36 @@ static const i32 DEFAULT_HEIGHT_PX = 600;
 static const bytes TITLE_CAP = 256;
 
 ;;GETTER
-static utf8 *win32Window_titleBuf(Win32Window *win)
+static utf8 *win32Window_titleBuf(Win32Window win)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    return (*win).title;
+    return (*x).title;
 }
 
 ;;GETTER
-static any win32Window_shouldCloseAtom(Win32Window *win)
+static any win32Window_shouldCloseAtom(Win32Window win)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    return (any) &(*win).shouldClose;
+    return (any) &(*x).shouldClose;
 }
 
 ;;GETTER
-static any win32Window_handoffAtom(Win32Window *win)
+static any win32Window_handoffAtom(Win32Window win)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    return (any) &(*win).handoffDepth;
+    return (any) &(*x).handoffDepth;
 }
 
-static fn win32Window_writeTitleBuf(Win32Window *win, string title)
+static fn win32Window_writeTitleBuf(Win32Window win, string title)
 {
     utf8 *buf = win32Window_titleBuf(win);
     if(!buf)
@@ -121,7 +125,7 @@ static fn win32Window_writeTitleBuf(Win32Window *win, string title)
 }
 
 #if defined(VEX_PLATFORM_WINDOWS)
-static fn win32ApplyDwm(Win32Window *win)
+static fn win32ApplyDwm(Win32Window win)
 {
     any handle = win32Window_nativeHandle(win);
     if(!handle)
@@ -154,32 +158,33 @@ static fn win32ApplyDwm(Win32Window *win)
 #endif
 
 ;;SETTER
-static fn win32Window_initDefaults(Win32Window *win, Window *window, bool ownsWindow,
+static fn win32Window_initDefaults(Win32Window win, Window window, bool ownsWindow,
                                    string title, i32 widthPx, i32 heightPx)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    memset(win, 0, sizeof(Win32Window));
-    (*win).window = window;
-    (*win).ownsWindow = ownsWindow;
+    memset(x, 0, sizeof(Win32WindowData));
+    (*x).window = window;
+    (*x).ownsWindow = ownsWindow;
 
-    (*win).widthPx = widthPx > 0 ? widthPx : DEFAULT_WIDTH_PX;
-    (*win).heightPx = heightPx > 0 ? heightPx : DEFAULT_HEIGHT_PX;
-    (*win).visible = false;
-    (*win).decoration = WINDOW_DECORATION_STANDARD;
-    (*win).resizable = true;
-    (*win).opacity = 1.0f;
-    (*win).alwaysOnTop = false;
-    (*win).cursorType = WINDOW_CURSOR_DEFAULT;
-    (*win).backdrop = WIN32_BACKDROP_NONE;
-    (*win).darkTitleBar = false;
-    (*win).cornerPref = WIN32_CORNER_DEFAULT;
-    (*win).hasMinimizeBtn = true;
-    (*win).hasMaximizeBtn = true;
-    (*win).hasCloseBtn = true;
-    (*win).displayScale = 1.0f;
-    (*win).refreshHz = 60.0f;
+    (*x).widthPx = widthPx > 0 ? widthPx : DEFAULT_WIDTH_PX;
+    (*x).heightPx = heightPx > 0 ? heightPx : DEFAULT_HEIGHT_PX;
+    (*x).visible = false;
+    (*x).decoration = WINDOW_DECORATION_STANDARD;
+    (*x).resizable = true;
+    (*x).opacity = 1.0f;
+    (*x).alwaysOnTop = false;
+    (*x).cursorType = WINDOW_CURSOR_DEFAULT;
+    (*x).backdrop = WIN32_BACKDROP_NONE;
+    (*x).darkTitleBar = false;
+    (*x).cornerPref = WIN32_CORNER_DEFAULT;
+    (*x).hasMinimizeBtn = true;
+    (*x).hasMaximizeBtn = true;
+    (*x).hasCloseBtn = true;
+    (*x).displayScale = 1.0f;
+    (*x).refreshHz = 60.0f;
 
     win32Window_writeTitleBuf(win, title);
     atomic_store((_Atomic bool*) win32Window_shouldCloseAtom(win), false);
@@ -187,26 +192,34 @@ static fn win32Window_initDefaults(Win32Window *win, Window *window, bool ownsWi
 }
 
 ;;CONSTRUCTOR
-Win32Window *win32Window_0()
+Win32Window win32Window_0()
 {
     return win32Window_3("vex", DEFAULT_WIDTH_PX, DEFAULT_HEIGHT_PX);
 }
 
 ;;CONSTRUCTOR
-Win32Window *win32Window_1(Window *window)
+Win32Window win32Window_1(Window window)
 {
+    Win32Window empty;
+    empty.id = 0u;
+    empty.pointer = nullptr;
+
     MemoryArena *arena = DumbWindow_arena();
     if(!arena)
-        return nullptr;
+        return empty;
 
-    Win32Window *win = (Win32Window*) MemoryArena_alloc(arena, 0, sizeof(Win32Window));
-    if(!win)
-        return nullptr;
+    Win32WindowData *data = (Win32WindowData*) Memory_alloc(TYPE_BYTE_ARRAY, arena, sizeof(Win32WindowData));
+    if(!data)
+        return empty;
+
+    Win32Window win;
+    win.id = TYPE_BYTE_ARRAY;
+    win.pointer = data;
 
     win32Window_initDefaults(win, window, false, "vex", DEFAULT_WIDTH_PX, DEFAULT_HEIGHT_PX);
 
 #if defined(VEX_PLATFORM_WINDOWS)
-    if(window)
+    if(window.pointer && window.pointer != FREED)
         win32ApplyDwm(win);
 #endif
 
@@ -214,8 +227,12 @@ Win32Window *win32Window_1(Window *window)
 }
 
 ;;CONSTRUCTOR
-Win32Window *win32Window_3(string title, i32 widthPx, i32 heightPx)
+Win32Window win32Window_3(string title, i32 widthPx, i32 heightPx)
 {
+    Win32Window empty;
+    empty.id = 0u;
+    empty.pointer = nullptr;
+
     string resolved = title;
     if(!resolved || resolved[0] == 0)
         resolved = "vex";
@@ -223,23 +240,27 @@ Win32Window *win32Window_3(string title, i32 widthPx, i32 heightPx)
     i32 w = widthPx > 0 ? widthPx : DEFAULT_WIDTH_PX;
     i32 h = heightPx > 0 ? heightPx : DEFAULT_HEIGHT_PX;
 
-    Window *raw = Window(resolved, w, h);
-    if(!raw)
-        return nullptr;
+    Window raw = Window(resolved, w, h);
+    if(!raw.pointer || raw.pointer == FREED)
+        return empty;
 
     MemoryArena *arena = DumbWindow_arena();
     if(!arena)
     {
-        Window_destroy(raw);
-        return nullptr;
+        Window_destroy(&raw);
+        return empty;
     }
 
-    Win32Window *win = (Win32Window*) MemoryArena_alloc(arena, 0, sizeof(Win32Window));
-    if(!win)
+    Win32WindowData *data = (Win32WindowData*) Memory_alloc(TYPE_BYTE_ARRAY, arena, sizeof(Win32WindowData));
+    if(!data)
     {
-        Window_destroy(raw);
-        return nullptr;
+        Window_destroy(&raw);
+        return empty;
     }
+
+    Win32Window win;
+    win.id = TYPE_BYTE_ARRAY;
+    win.pointer = data;
 
     win32Window_initDefaults(win, raw, true, resolved, w, h);
 
@@ -251,12 +272,13 @@ Win32Window *win32Window_3(string title, i32 widthPx, i32 heightPx)
 }
 
 ;;GETTER
-static bool win32Window_ownsWindow(const Win32Window *win)
+static bool win32Window_ownsWindow(Win32Window win)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return (*win).ownsWindow;
+    return (*x).ownsWindow;
 }
 
 ;;DECONSTRUCT
@@ -265,39 +287,48 @@ fn win32Window_destroy(Win32Window *win)
     if(!win)
         return;
 
-    if(win32Window_ownsWindow(win))
+    Win32Window w = *win;
+    if(!w.pointer || w.pointer == FREED)
+        return;
+
+    if(win32Window_ownsWindow(w))
     {
-        Window *raw = win32Window_window(win);
-        if(raw)
-            Window_destroy(raw);
+        Window raw = win32Window_window(w);
+        if(raw.pointer && raw.pointer != FREED)
+            Window_destroy(&raw);
     }
 
-    MemoryArena *arena = DumbWindow_arena();
-    if(arena)
-        MemoryArena_free(arena, win);
+    Object_free(*win);
 }
 
 ;;GETTER
-Window *win32Window_window(const Win32Window *win)
+Window win32Window_window(Win32Window win)
 {
-    if(!win)
-        return nullptr;
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
+    {
+        Window empty;
+        empty.id = 0u;
+        empty.pointer = nullptr;
+        return empty;
+    }
 
-    return (*win).window;
+    return (*x).window;
 }
 
-any win32Window_nativeHandle(const Win32Window *win)
+any win32Window_nativeHandle(Win32Window win)
 {
-    Window *raw = win32Window_window(win);
-    if(!raw)
+    Window raw = win32Window_window(win);
+    if(!raw.pointer || raw.pointer == FREED)
         return nullptr;
 
     return Window_nativeHandle(raw);
 }
 
-fn win32Window_setTitle(Win32Window *win, string title)
+fn win32Window_setTitle(Win32Window win, string title)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
     win32Window_writeTitleBuf(win, title);
@@ -310,22 +341,24 @@ fn win32Window_setTitle(Win32Window *win, string title)
 }
 
 ;;GETTER
-string win32Window_title(const Win32Window *win)
+string win32Window_title(Win32Window win)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return "";
 
-    return (*win).title;
+    return (*x).title;
 }
 
 ;;SETTER
-fn win32Window_setSizePx(Win32Window *win, i32 widthPx, i32 heightPx)
+fn win32Window_setSizePx(Win32Window win, i32 widthPx, i32 heightPx)
 {
-    if(!win || widthPx <= 0 || heightPx <= 0)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED || widthPx <= 0 || heightPx <= 0)
         return;
 
-    (*win).widthPx = widthPx;
-    (*win).heightPx = heightPx;
+    (*x).widthPx = widthPx;
+    (*x).heightPx = heightPx;
 
 #if defined(VEX_PLATFORM_WINDOWS)
     any handle = win32Window_nativeHandle(win);
@@ -336,30 +369,33 @@ fn win32Window_setSizePx(Win32Window *win, i32 widthPx, i32 heightPx)
 }
 
 ;;GETTER
-i32 win32Window_widthPx(const Win32Window *win)
+i32 win32Window_widthPx(Win32Window win)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return (*win).widthPx;
+    return (*x).widthPx;
 }
 
 ;;GETTER
-i32 win32Window_heightPx(const Win32Window *win)
+i32 win32Window_heightPx(Win32Window win)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return (*win).heightPx;
+    return (*x).heightPx;
 }
 
 ;;SETTER
-fn win32Window_setVisible(Win32Window *win, bool visible)
+fn win32Window_setVisible(Win32Window win, bool visible)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).visible = visible;
+    (*x).visible = visible;
 
 #if defined(VEX_PLATFORM_WINDOWS)
     any handle = win32Window_nativeHandle(win);
@@ -369,18 +405,20 @@ fn win32Window_setVisible(Win32Window *win, bool visible)
 }
 
 ;;GETTER
-bool win32Window_isVisible(const Win32Window *win)
+bool win32Window_isVisible(Win32Window win)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return (*win).visible;
+    return (*x).visible;
 }
 
 ;;SETTER
-fn win32Window_setDecoration(Win32Window *win, WindowDecoration mode)
+fn win32Window_setDecoration(Win32Window win, WindowDecoration mode)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
     if(mode != WINDOW_DECORATION_STANDARD
@@ -388,40 +426,44 @@ fn win32Window_setDecoration(Win32Window *win, WindowDecoration mode)
         && mode != WINDOW_DECORATION_NAKED)
         return;
 
-    (*win).decoration = mode;
+    (*x).decoration = mode;
 }
 
 ;;GETTER
-WindowDecoration win32Window_decoration(const Win32Window *win)
+WindowDecoration win32Window_decoration(Win32Window win)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return WINDOW_DECORATION_STANDARD;
 
-    return (*win).decoration;
+    return (*x).decoration;
 }
 
 ;;SETTER
-fn win32Window_setResizable(Win32Window *win, bool resizable)
+fn win32Window_setResizable(Win32Window win, bool resizable)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).resizable = resizable;
+    (*x).resizable = resizable;
 }
 
 ;;GETTER
-bool win32Window_isResizable(const Win32Window *win)
+bool win32Window_isResizable(Win32Window win)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return (*win).resizable;
+    return (*x).resizable;
 }
 
 ;;SETTER
-fn win32Window_setOpacity(Win32Window *win, f32 opacity)
+fn win32Window_setOpacity(Win32Window win, f32 opacity)
 {
-    if(!win || isnan(opacity) || isinf(opacity))
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED || isnan(opacity) || isinf(opacity))
         return;
 
     f32 clamped = opacity;
@@ -431,61 +473,67 @@ fn win32Window_setOpacity(Win32Window *win, f32 opacity)
     if(clamped > 1.0f)
         clamped = 1.0f;
 
-    (*win).opacity = clamped;
+    (*x).opacity = clamped;
 }
 
 ;;GETTER
-f32 win32Window_opacity(const Win32Window *win)
+f32 win32Window_opacity(Win32Window win)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 1.0f;
 
-    return (*win).opacity;
+    return (*x).opacity;
 }
 
 ;;SETTER
-fn win32Window_setAlwaysOnTop(Win32Window *win, bool onTop)
+fn win32Window_setAlwaysOnTop(Win32Window win, bool onTop)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).alwaysOnTop = onTop;
+    (*x).alwaysOnTop = onTop;
 }
 
 ;;GETTER
-bool win32Window_isAlwaysOnTop(const Win32Window *win)
+bool win32Window_isAlwaysOnTop(Win32Window win)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return (*win).alwaysOnTop;
+    return (*x).alwaysOnTop;
 }
 
 ;;SETTER
-fn win32Window_setCursorType(Win32Window *win, WindowCursorType type)
+fn win32Window_setCursorType(Win32Window win, WindowCursorType type)
 {
-    if(!win || (u32) type > (u32) WINDOW_CURSOR_HIDDEN)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED || (u32) type > (u32) WINDOW_CURSOR_HIDDEN)
         return;
 
-    (*win).cursorType = type;
+    (*x).cursorType = type;
 }
 
 ;;GETTER
-WindowCursorType win32Window_cursorType(const Win32Window *win)
+WindowCursorType win32Window_cursorType(Win32Window win)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return WINDOW_CURSOR_DEFAULT;
 
-    return (*win).cursorType;
+    return (*x).cursorType;
 }
 
 ;;SETTER
-fn win32Window_setBackdrop(Win32Window *win, Win32BackdropMode mode)
+fn win32Window_setBackdrop(Win32Window win, Win32BackdropMode mode)
 {
-    if(!win || (u32) mode > (u32) WIN32_BACKDROP_TABBED)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED || (u32) mode > (u32) WIN32_BACKDROP_TABBED)
         return;
 
-    (*win).backdrop = mode;
+    (*x).backdrop = mode;
 
 #if defined(VEX_PLATFORM_WINDOWS)
     win32ApplyDwm(win);
@@ -493,21 +541,23 @@ fn win32Window_setBackdrop(Win32Window *win, Win32BackdropMode mode)
 }
 
 ;;GETTER
-Win32BackdropMode win32Window_backdrop(const Win32Window *win)
+Win32BackdropMode win32Window_backdrop(Win32Window win)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return WIN32_BACKDROP_NONE;
 
-    return (*win).backdrop;
+    return (*x).backdrop;
 }
 
 ;;SETTER
-fn win32Window_setDarkTitleBar(Win32Window *win, bool dark)
+fn win32Window_setDarkTitleBar(Win32Window win, bool dark)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).darkTitleBar = dark;
+    (*x).darkTitleBar = dark;
 
 #if defined(VEX_PLATFORM_WINDOWS)
     win32ApplyDwm(win);
@@ -515,21 +565,23 @@ fn win32Window_setDarkTitleBar(Win32Window *win, bool dark)
 }
 
 ;;GETTER
-bool win32Window_isDarkTitleBar(const Win32Window *win)
+bool win32Window_isDarkTitleBar(Win32Window win)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return (*win).darkTitleBar;
+    return (*x).darkTitleBar;
 }
 
 ;;SETTER
-fn win32Window_setCornerPreference(Win32Window *win, Win32CornerPreference pref)
+fn win32Window_setCornerPreference(Win32Window win, Win32CornerPreference pref)
 {
-    if(!win || (u32) pref > (u32) WIN32_CORNER_ROUND_SMALL)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED || (u32) pref > (u32) WIN32_CORNER_ROUND_SMALL)
         return;
 
-    (*win).cornerPref = pref;
+    (*x).cornerPref = pref;
 
 #if defined(VEX_PLATFORM_WINDOWS)
     win32ApplyDwm(win);
@@ -537,64 +589,70 @@ fn win32Window_setCornerPreference(Win32Window *win, Win32CornerPreference pref)
 }
 
 ;;GETTER
-Win32CornerPreference win32Window_cornerPreference(const Win32Window *win)
+Win32CornerPreference win32Window_cornerPreference(Win32Window win)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return WIN32_CORNER_DEFAULT;
 
-    return (*win).cornerPref;
+    return (*x).cornerPref;
 }
 
 ;;SETTER
-fn win32Window_setCaptionButtons(Win32Window *win, bool minimize, bool maximize, bool closeBtn)
+fn win32Window_setCaptionButtons(Win32Window win, bool minimize, bool maximize, bool closeBtn)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).hasMinimizeBtn = minimize;
-    (*win).hasMaximizeBtn = maximize;
-    (*win).hasCloseBtn = closeBtn;
+    (*x).hasMinimizeBtn = minimize;
+    (*x).hasMaximizeBtn = maximize;
+    (*x).hasCloseBtn = closeBtn;
 }
 
 ;;GETTER
-bool win32Window_hasMinimizeButton(const Win32Window *win)
+bool win32Window_hasMinimizeButton(Win32Window win)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return (*win).hasMinimizeBtn;
+    return (*x).hasMinimizeBtn;
 }
 
 ;;GETTER
-bool win32Window_hasMaximizeButton(const Win32Window *win)
+bool win32Window_hasMaximizeButton(Win32Window win)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return (*win).hasMaximizeBtn;
+    return (*x).hasMaximizeBtn;
 }
 
 ;;GETTER
-bool win32Window_hasCloseButton(const Win32Window *win)
+bool win32Window_hasCloseButton(Win32Window win)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return (*win).hasCloseBtn;
+    return (*x).hasCloseBtn;
 }
 
 ;;GETTER
-f32 win32Window_displayScale(const Win32Window *win)
+f32 win32Window_displayScale(Win32Window win)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 1.0f;
 
-    return (*win).displayScale;
+    return (*x).displayScale;
 }
 
-WindowDisplayMetrics win32Window_displayMetrics(const Win32Window *win)
+WindowDisplayMetrics win32Window_displayMetrics(Win32Window win)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return WindowDisplayMetrics();
 
     f32 scale = win32Window_displayScale(win);
@@ -615,41 +673,44 @@ WindowDisplayMetrics win32Window_displayMetrics(const Win32Window *win)
 }
 
 ;;GETTER
-f32 win32Window_refreshHz(const Win32Window *win)
+f32 win32Window_refreshHz(Win32Window win)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 60.0f;
 
-    return (*win).refreshHz;
+    return (*x).refreshHz;
 }
 
 ;;SETTER
-fn win32Window_setCallbacks(Win32Window *win, const WindowEventCallbacks *callbacks)
+fn win32Window_setCallbacks(Win32Window win, const WindowEventCallbacks *callbacks)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
     if(!callbacks)
     {
         WindowEventCallbacks zero;
         memset(&zero, 0, sizeof(WindowEventCallbacks));
-        (*win).callbacks = zero;
+        (*x).callbacks = zero;
         return;
     }
 
-    (*win).callbacks = *callbacks;
+    (*x).callbacks = *callbacks;
 }
 
 ;;GETTER
-static WindowEventCallbacks win32Window_callbacksCopy(const Win32Window *win)
+static WindowEventCallbacks win32Window_callbacksCopy(Win32Window win)
 {
     WindowEventCallbacks empty;
     memset(&empty, 0, sizeof(WindowEventCallbacks));
 
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return empty;
 
-    return (*win).callbacks;
+    return (*x).callbacks;
 }
 
 bool win32Window_pump(u64 timeoutNs)
@@ -690,15 +751,16 @@ fn win32Window_wake()
 }
 
 ;;GETTER
-bool win32Window_shouldClose(const Win32Window *win)
+bool win32Window_shouldClose(Win32Window win)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return atomic_load(&(*win).shouldClose);
+    return atomic_load(&(*x).shouldClose);
 }
 
-fn win32Window_setShouldClose(Win32Window *win, bool shouldClose)
+fn win32Window_setShouldClose(Win32Window win, bool shouldClose)
 {
     _Atomic bool *atom = (_Atomic bool*) win32Window_shouldCloseAtom(win);
     if(!atom)
@@ -707,7 +769,7 @@ fn win32Window_setShouldClose(Win32Window *win, bool shouldClose)
     atomic_store(atom, shouldClose);
 }
 
-static u32 win32Window_incHandoffDepth(Win32Window *win)
+static u32 win32Window_incHandoffDepth(Win32Window win)
 {
     _Atomic u32 *atom = (_Atomic u32*) win32Window_handoffAtom(win);
     if(!atom)
@@ -716,7 +778,7 @@ static u32 win32Window_incHandoffDepth(Win32Window *win)
     return atomic_fetch_add(atom, 1);
 }
 
-static u32 win32Window_decHandoffDepth(Win32Window *win)
+static u32 win32Window_decHandoffDepth(Win32Window win)
 {
     _Atomic u32 *atom = (_Atomic u32*) win32Window_handoffAtom(win);
     if(!atom)
@@ -733,17 +795,18 @@ static u32 win32Window_decHandoffDepth(Win32Window *win)
 }
 
 ;;GETTER
-static u32 win32Window_handoffDepth(const Win32Window *win)
+static u32 win32Window_handoffDepth(Win32Window win)
 {
-    if(!win)
+    Win32WindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return atomic_load(&(*win).handoffDepth);
+    return atomic_load(&(*x).handoffDepth);
 }
 
-fn win32Window_beginHandoff(Win32Window *win)
+fn win32Window_beginHandoff(Win32Window win)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     u32 prev = win32Window_incHandoffDepth(win);
@@ -755,9 +818,9 @@ fn win32Window_beginHandoff(Win32Window *win)
     }
 }
 
-fn win32Window_endHandoff(Win32Window *win)
+fn win32Window_endHandoff(Win32Window win)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     u32 prev = win32Window_decHandoffDepth(win);
@@ -769,7 +832,7 @@ fn win32Window_endHandoff(Win32Window *win)
     }
 }
 
-bool win32Window_isInLiveResize(const Win32Window *win)
+bool win32Window_isInLiveResize(Win32Window win)
 {
     return win32Window_handoffDepth(win) > 0;
 }

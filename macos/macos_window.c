@@ -1,6 +1,7 @@
 #include "vex.h"
 #include "macos_internal.h"
 #include "graphvex/window/nio/dumb_window_memory.h"
+#include "re/type/re_type.h"
 #include "vexspoke/time/nanotime.h"
 
 #include <math.h>
@@ -86,87 +87,96 @@ static const u32 TRAFFIC_LIGHT_COUNT = 3;
 static const bytes TITLE_CAP = 256;
 
 ;;GETTER
-static utf8 *macOSWindow_titleBuf(MacOSWindow *win)
+static utf8 *macOSWindow_titleBuf(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    return (*win).title;
+    return (*x).title;
 }
 
 ;;GETTER
-static any macOSWindow_shouldCloseAtom(MacOSWindow *win)
+static any macOSWindow_shouldCloseAtom(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    return (any) &(*win).shouldClose;
+    return (any) &(*x).shouldClose;
 }
 
 ;;GETTER
-static any macOSWindow_inputEnabledAtom(MacOSWindow *win)
+static any macOSWindow_inputEnabledAtom(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    return (any) &(*win).inputEnabled;
+    return (any) &(*x).inputEnabled;
 }
 
 ;;GETTER
-static any macOSWindow_occludedAtom(MacOSWindow *win)
+static any macOSWindow_occludedAtom(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    return (any) &(*win).occluded;
+    return (any) &(*x).occluded;
 }
 
 ;;GETTER
-static any macOSWindow_eventFocusedAtom(MacOSWindow *win)
+static any macOSWindow_eventFocusedAtom(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    return (any) &(*win).eventFocused;
+    return (any) &(*x).eventFocused;
 }
 
 ;;GETTER
-static any macOSWindow_eventMinimizedAtom(MacOSWindow *win)
+static any macOSWindow_eventMinimizedAtom(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    return (any) &(*win).eventMinimized;
+    return (any) &(*x).eventMinimized;
 }
 
 ;;GETTER
-static any macOSWindow_eventFullscreenAtom(MacOSWindow *win)
+static any macOSWindow_eventFullscreenAtom(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    return (any) &(*win).eventFullscreen;
+    return (any) &(*x).eventFullscreen;
 }
 
 ;;GETTER
-static any macOSWindow_fullscreenTransitionAtom(MacOSWindow *win)
+static any macOSWindow_fullscreenTransitionAtom(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    return (any) &(*win).fullscreenTransition;
+    return (any) &(*x).fullscreenTransition;
 }
 
 ;;GETTER
-static any macOSWindow_handoffAtom(MacOSWindow *win)
+static any macOSWindow_handoffAtom(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    return (any) &(*win).handoffDepth;
+    return (any) &(*x).handoffDepth;
 }
 
-static fn macOSWindow_writeTitleBuf(MacOSWindow *win, string title)
+static fn macOSWindow_writeTitleBuf(MacOSWindow win, string title)
 {
     utf8 *buf = macOSWindow_titleBuf(win);
     if(!buf)
@@ -185,67 +195,68 @@ static fn macOSWindow_writeTitleBuf(MacOSWindow *win, string title)
 }
 
 ;;SETTER
-static fn macOSWindow_initDefaults(MacOSWindow *win, Window *window, bool ownsWindow,
+static fn macOSWindow_initDefaults(MacOSWindow win, Window window, bool ownsWindow,
                                    string title, i32 widthPx, i32 heightPx)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    memset(win, 0, sizeof(MacOSWindow));
+    memset(x, 0, sizeof(MacOSWindowData));
 
-    (*win).window = window;
-    (*win).ownsWindow = ownsWindow;
+    (*x).window = window;
+    (*x).ownsWindow = ownsWindow;
 
-    if(window)
-        (*win).windowId = Window_id(window);
+    if(window.pointer && window.pointer != FREED)
+        (*x).windowId = Window_id(window);
 
-    (*win).widthPx = widthPx > 0 ? widthPx : DEFAULT_WIDTH_PX;
-    (*win).heightPx = heightPx > 0 ? heightPx : DEFAULT_HEIGHT_PX;
-    (*win).visible = false;
-    (*win).acceptsKey = true;
-    (*win).decoration = WINDOW_DECORATION_STANDARD;
-    (*win).resizable = true;
-    (*win).opacity = 1.0f;
-    (*win).opaque = true;
-    (*win).shadow = true;
-    (*win).alwaysOnTop = false;
-    (*win).movableByBackground = false;
-    (*win).clickThrough = false;
-    (*win).sharingAllowed = true;
-    (*win).fullscreen = false;
-    (*win).minimized = false;
-    (*win).cursorType = WINDOW_CURSOR_DEFAULT;
-    (*win).cursorLocked = false;
-    (*win).displayScale = 1.0f;
-    (*win).physicalScale = 1.0f;
-    (*win).refreshHz = 60.0f;
-    (*win).displayMetrics = WindowDisplayMetrics();
-    (*win).screenMaxWidthPx = 1920;
-    (*win).screenMaxHeightPx = 1080;
+    (*x).widthPx = widthPx > 0 ? widthPx : DEFAULT_WIDTH_PX;
+    (*x).heightPx = heightPx > 0 ? heightPx : DEFAULT_HEIGHT_PX;
+    (*x).visible = false;
+    (*x).acceptsKey = true;
+    (*x).decoration = WINDOW_DECORATION_STANDARD;
+    (*x).resizable = true;
+    (*x).opacity = 1.0f;
+    (*x).opaque = true;
+    (*x).shadow = true;
+    (*x).alwaysOnTop = false;
+    (*x).movableByBackground = false;
+    (*x).clickThrough = false;
+    (*x).sharingAllowed = true;
+    (*x).fullscreen = false;
+    (*x).minimized = false;
+    (*x).cursorType = WINDOW_CURSOR_DEFAULT;
+    (*x).cursorLocked = false;
+    (*x).displayScale = 1.0f;
+    (*x).physicalScale = 1.0f;
+    (*x).refreshHz = 60.0f;
+    (*x).displayMetrics = WindowDisplayMetrics();
+    (*x).screenMaxWidthPx = 1920;
+    (*x).screenMaxHeightPx = 1080;
 
-    (*win).trafficLightEnabled[0] = true;
-    (*win).trafficLightEnabled[1] = true;
-    (*win).trafficLightEnabled[2] = true;
-    (*win).trafficLightVisible[0] = true;
-    (*win).trafficLightVisible[1] = true;
-    (*win).trafficLightVisible[2] = true;
-    (*win).trafficLightOrder[0] = MACOS_TRAFFIC_LIGHT_CLOSE;
-    (*win).trafficLightOrder[1] = MACOS_TRAFFIC_LIGHT_MINIMIZE;
-    (*win).trafficLightOrder[2] = MACOS_TRAFFIC_LIGHT_ZOOM;
-    (*win).trafficLightHasCustomOrigin = false;
-    (*win).trafficLightOriginX = 0.0f;
-    (*win).trafficLightOriginY = 0.0f;
-    (*win).trafficLightHasBaseline = false;
-    (*win).trafficLightDefaultOriginX = 0.0f;
-    (*win).trafficLightDefaultOriginY = 0.0f;
-    (*win).trafficLightDefaultStride = 20.0f;
+    (*x).trafficLightEnabled[0] = true;
+    (*x).trafficLightEnabled[1] = true;
+    (*x).trafficLightEnabled[2] = true;
+    (*x).trafficLightVisible[0] = true;
+    (*x).trafficLightVisible[1] = true;
+    (*x).trafficLightVisible[2] = true;
+    (*x).trafficLightOrder[0] = MACOS_TRAFFIC_LIGHT_CLOSE;
+    (*x).trafficLightOrder[1] = MACOS_TRAFFIC_LIGHT_MINIMIZE;
+    (*x).trafficLightOrder[2] = MACOS_TRAFFIC_LIGHT_ZOOM;
+    (*x).trafficLightHasCustomOrigin = false;
+    (*x).trafficLightOriginX = 0.0f;
+    (*x).trafficLightOriginY = 0.0f;
+    (*x).trafficLightHasBaseline = false;
+    (*x).trafficLightDefaultOriginX = 0.0f;
+    (*x).trafficLightDefaultOriginY = 0.0f;
+    (*x).trafficLightDefaultStride = 20.0f;
 
-    (*win).backdrop = MACOS_BACKDROP_OPAQUE;
-    (*win).blurMaterial = MACOS_BLUR_MATERIAL_HUD;
-    (*win).blurRadius = 20.0f;
-    (*win).glassStyle = MACOS_GLASS_STYLE_REGULAR;
-    (*win).glassCornerRadius = 0.0f;
-    (*win).glassTintRgba = 0;
+    (*x).backdrop = MACOS_BACKDROP_OPAQUE;
+    (*x).blurMaterial = MACOS_BLUR_MATERIAL_HUD;
+    (*x).blurRadius = 20.0f;
+    (*x).glassStyle = MACOS_GLASS_STYLE_REGULAR;
+    (*x).glassCornerRadius = 0.0f;
+    (*x).glassTintRgba = 0;
 
     macOSWindow_writeTitleBuf(win, title);
     atomic_store((_Atomic bool*) macOSWindow_shouldCloseAtom(win), false);
@@ -258,9 +269,9 @@ static fn macOSWindow_initDefaults(MacOSWindow *win, Window *window, bool ownsWi
     atomic_store((_Atomic u32*) macOSWindow_handoffAtom(win), 0);
 }
 
-static fn macOSWindow_attachPlatform(MacOSWindow *win, Window *window)
+static fn macOSWindow_attachPlatform(MacOSWindow win, Window window)
 {
-    if(!win || !window)
+    if(!win.pointer || win.pointer == FREED || !window.pointer || window.pointer == FREED)
         return;
 
     (discard) macOSWindow_cocoaRefreshDisplayMetrics(win);
@@ -270,21 +281,29 @@ static fn macOSWindow_attachPlatform(MacOSWindow *win, Window *window)
 }
 
 ;;CONSTRUCTOR
-MacOSWindow *macOSWindow_0()
+MacOSWindow macOSWindow_0()
 {
     return macOSWindow_3("vex", DEFAULT_WIDTH_PX, DEFAULT_HEIGHT_PX);
 }
 
 ;;CONSTRUCTOR
-MacOSWindow *macOSWindow_1(Window *window)
+MacOSWindow macOSWindow_1(Window window)
 {
+    MacOSWindow empty;
+    empty.id = 0u;
+    empty.pointer = nullptr;
+
     MemoryArena *arena = DumbWindow_arena();
     if(!arena)
-        return nullptr;
+        return empty;
 
-    MacOSWindow *win = (MacOSWindow*) MemoryArena_alloc(arena, 0, sizeof(MacOSWindow));
-    if(!win)
-        return nullptr;
+    MacOSWindowData *data = (MacOSWindowData*) Memory_alloc(TYPE_BYTE_ARRAY, arena, sizeof(MacOSWindowData));
+    if(!data)
+        return empty;
+
+    MacOSWindow win;
+    win.id = TYPE_BYTE_ARRAY;
+    win.pointer = data;
 
     macOSWindow_initDefaults(win, window, false, "vex", DEFAULT_WIDTH_PX, DEFAULT_HEIGHT_PX);
     macOSWindow_attachPlatform(win, window);
@@ -293,8 +312,12 @@ MacOSWindow *macOSWindow_1(Window *window)
 }
 
 ;;CONSTRUCTOR
-MacOSWindow *macOSWindow_3(string title, i32 widthPx, i32 heightPx)
+MacOSWindow macOSWindow_3(string title, i32 widthPx, i32 heightPx)
 {
+    MacOSWindow empty;
+    empty.id = 0u;
+    empty.pointer = nullptr;
+
     string resolved = title;
     if(!resolved || resolved[0] == 0)
         resolved = "vex";
@@ -302,23 +325,27 @@ MacOSWindow *macOSWindow_3(string title, i32 widthPx, i32 heightPx)
     i32 w = widthPx > 0 ? widthPx : DEFAULT_WIDTH_PX;
     i32 h = heightPx > 0 ? heightPx : DEFAULT_HEIGHT_PX;
 
-    Window *raw = Window(resolved, w, h);
-    if(!raw)
-        return nullptr;
+    Window raw = Window(resolved, w, h);
+    if(!raw.pointer || raw.pointer == FREED)
+        return empty;
 
     MemoryArena *arena = DumbWindow_arena();
     if(!arena)
     {
-        Window_destroy(raw);
-        return nullptr;
+        Window_destroy(&raw);
+        return empty;
     }
 
-    MacOSWindow *win = (MacOSWindow*) MemoryArena_alloc(arena, 0, sizeof(MacOSWindow));
-    if(!win)
+    MacOSWindowData *data = (MacOSWindowData*) Memory_alloc(TYPE_BYTE_ARRAY, arena, sizeof(MacOSWindowData));
+    if(!data)
     {
-        Window_destroy(raw);
-        return nullptr;
+        Window_destroy(&raw);
+        return empty;
     }
+
+    MacOSWindow win;
+    win.id = TYPE_BYTE_ARRAY;
+    win.pointer = data;
 
     macOSWindow_initDefaults(win, raw, true, resolved, w, h);
     macOSWindow_attachPlatform(win, raw);
@@ -332,61 +359,71 @@ fn macOSWindow_destroy(MacOSWindow *win)
     if(!win)
         return;
 
-    macOSWindow_cocoaDetachCursorLock(win);
-    macOSWindow_cocoaEffectDetach(win);
-    macOSWindow_cocoaEventDetach(win);
+    MacOSWindow w = *win;
+    if(!w.pointer || w.pointer == FREED)
+        return;
 
-    if(macOSWindow_ownsWindow(win))
+    macOSWindow_cocoaDetachCursorLock(w);
+    macOSWindow_cocoaEffectDetach(w);
+    macOSWindow_cocoaEventDetach(w);
+
+    if(macOSWindow_ownsWindow(w))
     {
-        Window *raw = macOSWindow_window(win);
-        if(raw)
-            Window_destroy(raw);
+        Window raw = macOSWindow_window(w);
+        if(raw.pointer && raw.pointer != FREED)
+            Window_destroy(&raw);
     }
 
-    MemoryArena *arena = DumbWindow_arena();
-    if(arena)
-        MemoryArena_free(arena, win);
+    Object_free(*win);
 }
 
 ;;GETTER
-Window *macOSWindow_window(const MacOSWindow *win)
+Window macOSWindow_window(MacOSWindow win)
 {
-    if(!win)
-        return nullptr;
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
+    {
+        Window empty;
+        empty.id = 0u;
+        empty.pointer = nullptr;
+        return empty;
+    }
 
-    return (*win).window;
+    return (*x).window;
 }
 
-any macOSWindow_nativeHandle(const MacOSWindow *win)
+any macOSWindow_nativeHandle(MacOSWindow win)
 {
-    Window *raw = macOSWindow_window(win);
-    if(!raw)
+    Window raw = macOSWindow_window(win);
+    if(!raw.pointer || raw.pointer == FREED)
         return nullptr;
 
     return Window_nativeHandle(raw);
 }
 
 ;;GETTER
-u32 macOSWindow_windowId(const MacOSWindow *win)
+u32 macOSWindow_windowId(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return (*win).windowId;
+    return (*x).windowId;
 }
 
 ;;GETTER
-bool macOSWindow_ownsWindow(const MacOSWindow *win)
+bool macOSWindow_ownsWindow(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return (*win).ownsWindow;
+    return (*x).ownsWindow;
 }
 
-fn macOSWindow_setTitle(MacOSWindow *win, string title)
+fn macOSWindow_setTitle(MacOSWindow win, string title)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_writeTitleBuf(win, title);
@@ -394,30 +431,32 @@ fn macOSWindow_setTitle(MacOSWindow *win, string title)
 }
 
 ;;GETTER
-string macOSWindow_title(const MacOSWindow *win)
+string macOSWindow_title(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return "";
 
-    return (*win).title;
+    return (*x).title;
 }
 
 ;;SETTER
-fn macOSWindow_storeSizePx(MacOSWindow *win, i32 widthPx, i32 heightPx)
+fn macOSWindow_storeSizePx(MacOSWindow win, i32 widthPx, i32 heightPx)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
     if(widthPx > 0)
-        (*win).widthPx = widthPx;
+        (*x).widthPx = widthPx;
 
     if(heightPx > 0)
-        (*win).heightPx = heightPx;
+        (*x).heightPx = heightPx;
 }
 
-fn macOSWindow_setSizePx(MacOSWindow *win, i32 widthPx, i32 heightPx)
+fn macOSWindow_setSizePx(MacOSWindow win, i32 widthPx, i32 heightPx)
 {
-    if(!win || widthPx <= 0 || heightPx <= 0)
+    if(!win.pointer || win.pointer == FREED || widthPx <= 0 || heightPx <= 0)
         return;
 
     macOSWindow_storeSizePx(win, widthPx, heightPx);
@@ -425,36 +464,39 @@ fn macOSWindow_setSizePx(MacOSWindow *win, i32 widthPx, i32 heightPx)
 }
 
 ;;GETTER
-i32 macOSWindow_widthPx(const MacOSWindow *win)
+i32 macOSWindow_widthPx(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return (*win).widthPx;
+    return (*x).widthPx;
 }
 
 ;;GETTER
-i32 macOSWindow_heightPx(const MacOSWindow *win)
+i32 macOSWindow_heightPx(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return (*win).heightPx;
+    return (*x).heightPx;
 }
 
 ;;SETTER
-static fn macOSWindow_storeMinSizePx(MacOSWindow *win, i32 widthPx, i32 heightPx)
+static fn macOSWindow_storeMinSizePx(MacOSWindow win, i32 widthPx, i32 heightPx)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).minWidthPx = widthPx > 0 ? widthPx : 0;
-    (*win).minHeightPx = heightPx > 0 ? heightPx : 0;
+    (*x).minWidthPx = widthPx > 0 ? widthPx : 0;
+    (*x).minHeightPx = heightPx > 0 ? heightPx : 0;
 }
 
-fn macOSWindow_setMinSizePx(MacOSWindow *win, i32 widthPx, i32 heightPx)
+fn macOSWindow_setMinSizePx(MacOSWindow win, i32 widthPx, i32 heightPx)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeMinSizePx(win, widthPx, heightPx);
@@ -462,36 +504,39 @@ fn macOSWindow_setMinSizePx(MacOSWindow *win, i32 widthPx, i32 heightPx)
 }
 
 ;;GETTER
-i32 macOSWindow_minWidthPx(const MacOSWindow *win)
+i32 macOSWindow_minWidthPx(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return (*win).minWidthPx;
+    return (*x).minWidthPx;
 }
 
 ;;GETTER
-i32 macOSWindow_minHeightPx(const MacOSWindow *win)
+i32 macOSWindow_minHeightPx(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return (*win).minHeightPx;
+    return (*x).minHeightPx;
 }
 
 ;;SETTER
-static fn macOSWindow_storeMaxSizePx(MacOSWindow *win, i32 widthPx, i32 heightPx)
+static fn macOSWindow_storeMaxSizePx(MacOSWindow win, i32 widthPx, i32 heightPx)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).maxWidthPx = widthPx > 0 ? widthPx : 0;
-    (*win).maxHeightPx = heightPx > 0 ? heightPx : 0;
+    (*x).maxWidthPx = widthPx > 0 ? widthPx : 0;
+    (*x).maxHeightPx = heightPx > 0 ? heightPx : 0;
 }
 
-fn macOSWindow_setMaxSizePx(MacOSWindow *win, i32 widthPx, i32 heightPx)
+fn macOSWindow_setMaxSizePx(MacOSWindow win, i32 widthPx, i32 heightPx)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeMaxSizePx(win, widthPx, heightPx);
@@ -499,36 +544,39 @@ fn macOSWindow_setMaxSizePx(MacOSWindow *win, i32 widthPx, i32 heightPx)
 }
 
 ;;GETTER
-i32 macOSWindow_maxWidthPx(const MacOSWindow *win)
+i32 macOSWindow_maxWidthPx(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return (*win).maxWidthPx;
+    return (*x).maxWidthPx;
 }
 
 ;;GETTER
-i32 macOSWindow_maxHeightPx(const MacOSWindow *win)
+i32 macOSWindow_maxHeightPx(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return (*win).maxHeightPx;
+    return (*x).maxHeightPx;
 }
 
 ;;SETTER
-fn macOSWindow_storeOrigin(MacOSWindow *win, i32 xPx, i32 yPx)
+fn macOSWindow_storeOrigin(MacOSWindow win, i32 xPx, i32 yPx)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).originX = xPx;
-    (*win).originY = yPx;
+    (*x).originX = xPx;
+    (*x).originY = yPx;
 }
 
-fn macOSWindow_setOrigin(MacOSWindow *win, i32 xPx, i32 yPx)
+fn macOSWindow_setOrigin(MacOSWindow win, i32 xPx, i32 yPx)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeOrigin(win, xPx, yPx);
@@ -536,35 +584,38 @@ fn macOSWindow_setOrigin(MacOSWindow *win, i32 xPx, i32 yPx)
 }
 
 ;;GETTER
-i32 macOSWindow_originX(const MacOSWindow *win)
+i32 macOSWindow_originX(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return (*win).originX;
+    return (*x).originX;
 }
 
 ;;GETTER
-i32 macOSWindow_originY(const MacOSWindow *win)
+i32 macOSWindow_originY(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return (*win).originY;
+    return (*x).originY;
 }
 
 ;;SETTER
-static fn macOSWindow_storeVisible(MacOSWindow *win, bool visible)
+static fn macOSWindow_storeVisible(MacOSWindow win, bool visible)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).visible = visible;
+    (*x).visible = visible;
 }
 
-fn macOSWindow_setVisible(MacOSWindow *win, bool visible)
+fn macOSWindow_setVisible(MacOSWindow win, bool visible)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeVisible(win, visible);
@@ -575,60 +626,64 @@ fn macOSWindow_setVisible(MacOSWindow *win, bool visible)
 }
 
 ;;GETTER
-bool macOSWindow_isVisible(const MacOSWindow *win)
+bool macOSWindow_isVisible(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return (*win).visible;
+    return (*x).visible;
 }
 
-fn macOSWindow_focus(MacOSWindow *win)
+fn macOSWindow_focus(MacOSWindow win)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_cocoaFocus(win);
 }
 
-bool macOSWindow_isFocused(const MacOSWindow *win)
+bool macOSWindow_isFocused(MacOSWindow win)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return false;
 
     return macOSWindow_cocoaIsFocused(win);
 }
 
 ;;SETTER
-fn macOSWindow_setAcceptsKey(MacOSWindow *win, bool acceptsKey)
+fn macOSWindow_setAcceptsKey(MacOSWindow win, bool acceptsKey)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).acceptsKey = acceptsKey;
+    (*x).acceptsKey = acceptsKey;
 }
 
 ;;GETTER
-bool macOSWindow_acceptsKey(const MacOSWindow *win)
+bool macOSWindow_acceptsKey(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return (*win).acceptsKey;
+    return (*x).acceptsKey;
 }
 
 ;;SETTER
-static fn macOSWindow_storeDecoration(MacOSWindow *win, WindowDecoration mode)
+static fn macOSWindow_storeDecoration(MacOSWindow win, WindowDecoration mode)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).decoration = mode;
+    (*x).decoration = mode;
 }
 
-fn macOSWindow_setDecoration(MacOSWindow *win, WindowDecoration mode)
+fn macOSWindow_setDecoration(MacOSWindow win, WindowDecoration mode)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     if(mode != WINDOW_DECORATION_STANDARD
@@ -643,26 +698,28 @@ fn macOSWindow_setDecoration(MacOSWindow *win, WindowDecoration mode)
 }
 
 ;;GETTER
-WindowDecoration macOSWindow_decoration(const MacOSWindow *win)
+WindowDecoration macOSWindow_decoration(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return WINDOW_DECORATION_STANDARD;
 
-    return (*win).decoration;
+    return (*x).decoration;
 }
 
 ;;SETTER
-static fn macOSWindow_storeResizable(MacOSWindow *win, bool resizable)
+static fn macOSWindow_storeResizable(MacOSWindow win, bool resizable)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).resizable = resizable;
+    (*x).resizable = resizable;
 }
 
-fn macOSWindow_setResizable(MacOSWindow *win, bool resizable)
+fn macOSWindow_setResizable(MacOSWindow win, bool resizable)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeResizable(win, resizable);
@@ -671,26 +728,28 @@ fn macOSWindow_setResizable(MacOSWindow *win, bool resizable)
 }
 
 ;;GETTER
-bool macOSWindow_isResizable(const MacOSWindow *win)
+bool macOSWindow_isResizable(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return (*win).resizable;
+    return (*x).resizable;
 }
 
 ;;SETTER
-static fn macOSWindow_storeOpacity(MacOSWindow *win, f32 opacity)
+static fn macOSWindow_storeOpacity(MacOSWindow win, f32 opacity)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).opacity = opacity;
+    (*x).opacity = opacity;
 }
 
-fn macOSWindow_setOpacity(MacOSWindow *win, f32 opacity)
+fn macOSWindow_setOpacity(MacOSWindow win, f32 opacity)
 {
-    if(!win || isnan(opacity) || isinf(opacity))
+    if(!win.pointer || win.pointer == FREED || isnan(opacity) || isinf(opacity))
         return;
 
     f32 clamped = opacity;
@@ -705,26 +764,28 @@ fn macOSWindow_setOpacity(MacOSWindow *win, f32 opacity)
 }
 
 ;;GETTER
-f32 macOSWindow_opacity(const MacOSWindow *win)
+f32 macOSWindow_opacity(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 1.0f;
 
-    return (*win).opacity;
+    return (*x).opacity;
 }
 
 ;;SETTER
-static fn macOSWindow_storeOpaque(MacOSWindow *win, bool opaque)
+static fn macOSWindow_storeOpaque(MacOSWindow win, bool opaque)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).opaque = opaque;
+    (*x).opaque = opaque;
 }
 
-fn macOSWindow_setOpaque(MacOSWindow *win, bool opaque)
+fn macOSWindow_setOpaque(MacOSWindow win, bool opaque)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeOpaque(win, opaque);
@@ -732,26 +793,28 @@ fn macOSWindow_setOpaque(MacOSWindow *win, bool opaque)
 }
 
 ;;GETTER
-bool macOSWindow_isOpaque(const MacOSWindow *win)
+bool macOSWindow_isOpaque(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return true;
 
-    return (*win).opaque;
+    return (*x).opaque;
 }
 
 ;;SETTER
-static fn macOSWindow_storeShadow(MacOSWindow *win, bool shadow)
+static fn macOSWindow_storeShadow(MacOSWindow win, bool shadow)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).shadow = shadow;
+    (*x).shadow = shadow;
 }
 
-fn macOSWindow_setShadow(MacOSWindow *win, bool shadow)
+fn macOSWindow_setShadow(MacOSWindow win, bool shadow)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeShadow(win, shadow);
@@ -759,26 +822,28 @@ fn macOSWindow_setShadow(MacOSWindow *win, bool shadow)
 }
 
 ;;GETTER
-bool macOSWindow_hasShadow(const MacOSWindow *win)
+bool macOSWindow_hasShadow(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return (*win).shadow;
+    return (*x).shadow;
 }
 
 ;;SETTER
-static fn macOSWindow_storeAlwaysOnTop(MacOSWindow *win, bool onTop)
+static fn macOSWindow_storeAlwaysOnTop(MacOSWindow win, bool onTop)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).alwaysOnTop = onTop;
+    (*x).alwaysOnTop = onTop;
 }
 
-fn macOSWindow_setAlwaysOnTop(MacOSWindow *win, bool onTop)
+fn macOSWindow_setAlwaysOnTop(MacOSWindow win, bool onTop)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeAlwaysOnTop(win, onTop);
@@ -786,26 +851,28 @@ fn macOSWindow_setAlwaysOnTop(MacOSWindow *win, bool onTop)
 }
 
 ;;GETTER
-bool macOSWindow_isAlwaysOnTop(const MacOSWindow *win)
+bool macOSWindow_isAlwaysOnTop(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return (*win).alwaysOnTop;
+    return (*x).alwaysOnTop;
 }
 
 ;;SETTER
-static fn macOSWindow_storeMovableByBackground(MacOSWindow *win, bool movable)
+static fn macOSWindow_storeMovableByBackground(MacOSWindow win, bool movable)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).movableByBackground = movable;
+    (*x).movableByBackground = movable;
 }
 
-fn macOSWindow_setMovableByBackground(MacOSWindow *win, bool movable)
+fn macOSWindow_setMovableByBackground(MacOSWindow win, bool movable)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeMovableByBackground(win, movable);
@@ -813,26 +880,28 @@ fn macOSWindow_setMovableByBackground(MacOSWindow *win, bool movable)
 }
 
 ;;GETTER
-bool macOSWindow_isMovableByBackground(const MacOSWindow *win)
+bool macOSWindow_isMovableByBackground(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return (*win).movableByBackground;
+    return (*x).movableByBackground;
 }
 
 ;;SETTER
-static fn macOSWindow_storeClickThrough(MacOSWindow *win, bool clickThrough)
+static fn macOSWindow_storeClickThrough(MacOSWindow win, bool clickThrough)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).clickThrough = clickThrough;
+    (*x).clickThrough = clickThrough;
 }
 
-fn macOSWindow_setClickThrough(MacOSWindow *win, bool clickThrough)
+fn macOSWindow_setClickThrough(MacOSWindow win, bool clickThrough)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeClickThrough(win, clickThrough);
@@ -840,26 +909,28 @@ fn macOSWindow_setClickThrough(MacOSWindow *win, bool clickThrough)
 }
 
 ;;GETTER
-bool macOSWindow_isClickThrough(const MacOSWindow *win)
+bool macOSWindow_isClickThrough(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return (*win).clickThrough;
+    return (*x).clickThrough;
 }
 
 ;;SETTER
-static fn macOSWindow_storeSharingAllowed(MacOSWindow *win, bool allowed)
+static fn macOSWindow_storeSharingAllowed(MacOSWindow win, bool allowed)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).sharingAllowed = allowed;
+    (*x).sharingAllowed = allowed;
 }
 
-fn macOSWindow_setSharingAllowed(MacOSWindow *win, bool allowed)
+fn macOSWindow_setSharingAllowed(MacOSWindow win, bool allowed)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeSharingAllowed(win, allowed);
@@ -867,44 +938,46 @@ fn macOSWindow_setSharingAllowed(MacOSWindow *win, bool allowed)
 }
 
 ;;GETTER
-bool macOSWindow_isSharingAllowed(const MacOSWindow *win)
+bool macOSWindow_isSharingAllowed(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return true;
 
-    return (*win).sharingAllowed;
+    return (*x).sharingAllowed;
 }
 
 ;;SETTER
-fn macOSWindow_storeFullscreen(MacOSWindow *win, bool fullscreen)
+fn macOSWindow_storeFullscreen(MacOSWindow win, bool fullscreen)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).fullscreen = fullscreen;
+    (*x).fullscreen = fullscreen;
     atomic_store((_Atomic bool*) macOSWindow_eventFullscreenAtom(win), fullscreen);
 }
 
-fn macOSWindow_setFullscreen(MacOSWindow *win, bool fullscreen)
+fn macOSWindow_setFullscreen(MacOSWindow win, bool fullscreen)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeFullscreen(win, fullscreen);
     macOSWindow_cocoaApplyFullscreen(win, fullscreen);
 }
 
-fn macOSWindow_toggleFullscreen(MacOSWindow *win)
+fn macOSWindow_toggleFullscreen(MacOSWindow win)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_cocoaToggleFullscreen(win);
 }
 
-bool macOSWindow_isFullscreen(const MacOSWindow *win)
+bool macOSWindow_isFullscreen(MacOSWindow win)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return false;
 
     if(macOSWindow_nativeHandle(win))
@@ -914,36 +987,37 @@ bool macOSWindow_isFullscreen(const MacOSWindow *win)
 }
 
 ;;SETTER
-fn macOSWindow_storeMinimized(MacOSWindow *win, bool minimized)
+fn macOSWindow_storeMinimized(MacOSWindow win, bool minimized)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).minimized = minimized;
+    (*x).minimized = minimized;
     atomic_store((_Atomic bool*) macOSWindow_eventMinimizedAtom(win), minimized);
 }
 
-fn macOSWindow_minimize(MacOSWindow *win)
+fn macOSWindow_minimize(MacOSWindow win)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeMinimized(win, true);
     macOSWindow_cocoaMinimize(win);
 }
 
-fn macOSWindow_restore(MacOSWindow *win)
+fn macOSWindow_restore(MacOSWindow win)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeMinimized(win, false);
     macOSWindow_cocoaRestore(win);
 }
 
-bool macOSWindow_isMinimized(const MacOSWindow *win)
+bool macOSWindow_isMinimized(MacOSWindow win)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return false;
 
     if(macOSWindow_nativeHandle(win))
@@ -952,34 +1026,35 @@ bool macOSWindow_isMinimized(const MacOSWindow *win)
     return macOSWindow_isEventMinimized(win);
 }
 
-fn macOSWindow_attachChild(MacOSWindow *parent, MacOSWindow *child)
+fn macOSWindow_attachChild(MacOSWindow parent, MacOSWindow child)
 {
-    if(!parent || !child || parent == child)
+    if(!parent.pointer || parent.pointer == FREED || !child.pointer || child.pointer == FREED || parent.pointer == child.pointer)
         return;
 
     macOSWindow_cocoaAttachChild(parent, child);
 }
 
-fn macOSWindow_detachChild(MacOSWindow *parent, MacOSWindow *child)
+fn macOSWindow_detachChild(MacOSWindow parent, MacOSWindow child)
 {
-    if(!parent || !child || parent == child)
+    if(!parent.pointer || parent.pointer == FREED || !child.pointer || child.pointer == FREED || parent.pointer == child.pointer)
         return;
 
     macOSWindow_cocoaDetachChild(parent, child);
 }
 
 ;;SETTER
-static fn macOSWindow_storeCursorType(MacOSWindow *win, WindowCursorType type)
+static fn macOSWindow_storeCursorType(MacOSWindow win, WindowCursorType type)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).cursorType = type;
+    (*x).cursorType = type;
 }
 
-fn macOSWindow_setCursorType(MacOSWindow *win, WindowCursorType type)
+fn macOSWindow_setCursorType(MacOSWindow win, WindowCursorType type)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     if((u32) type > (u32) WINDOW_CURSOR_HIDDEN)
@@ -990,26 +1065,28 @@ fn macOSWindow_setCursorType(MacOSWindow *win, WindowCursorType type)
 }
 
 ;;GETTER
-WindowCursorType macOSWindow_cursorType(const MacOSWindow *win)
+WindowCursorType macOSWindow_cursorType(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return WINDOW_CURSOR_DEFAULT;
 
-    return (*win).cursorType;
+    return (*x).cursorType;
 }
 
 ;;SETTER
-static fn macOSWindow_storeCursorLocked(MacOSWindow *win, bool locked)
+static fn macOSWindow_storeCursorLocked(MacOSWindow win, bool locked)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).cursorLocked = locked;
+    (*x).cursorLocked = locked;
 }
 
-fn macOSWindow_setCursorLocked(MacOSWindow *win, bool locked)
+fn macOSWindow_setCursorLocked(MacOSWindow win, bool locked)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeCursorLocked(win, locked);
@@ -1017,30 +1094,32 @@ fn macOSWindow_setCursorLocked(MacOSWindow *win, bool locked)
 }
 
 ;;GETTER
-bool macOSWindow_isCursorLocked(const MacOSWindow *win)
+bool macOSWindow_isCursorLocked(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return (*win).cursorLocked;
+    return (*x).cursorLocked;
 }
 
 ;;SETTER
-fn macOSWindow_setDisplayMetrics(MacOSWindow *win, f32 scale, f32 refreshHz)
+fn macOSWindow_setDisplayMetrics(MacOSWindow win, f32 scale, f32 refreshHz)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
     if(!isnan(scale) && !isinf(scale) && scale > 0.0f)
-        (*win).displayScale = scale;
+        (*x).displayScale = scale;
 
     if(!isnan(refreshHz) && !isinf(refreshHz) && refreshHz > 0.0f)
-        (*win).refreshHz = refreshHz;
+        (*x).refreshHz = refreshHz;
 }
 
-fn macOSWindow_refreshDisplayMetrics(MacOSWindow *win)
+fn macOSWindow_refreshDisplayMetrics(MacOSWindow win)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     if(macOSWindow_cocoaRefreshDisplayMetrics(win))
@@ -1051,9 +1130,10 @@ fn macOSWindow_refreshDisplayMetrics(MacOSWindow *win)
 }
 
 ;;SETTER
-bool macOSWindow_setDisplayMetricsSnapshot(MacOSWindow *win, const WindowDisplayMetrics *metrics)
+bool macOSWindow_setDisplayMetricsSnapshot(MacOSWindow win, const WindowDisplayMetrics *metrics)
 {
-    if(!win || !metrics)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED || !metrics)
         return false;
 
     if(!WindowDisplayMetrics_validate(metrics))
@@ -1061,102 +1141,111 @@ bool macOSWindow_setDisplayMetricsSnapshot(MacOSWindow *win, const WindowDisplay
 
     WindowDisplayMetrics prev = macOSWindow_displayMetrics(win);
     bool changed = !WindowDisplayMetrics_equals(&prev, metrics);
-    (*win).displayMetrics = *metrics;
-    (*win).displayScale = WindowDisplayMetrics_osScale(metrics);
-    (*win).physicalScale = WindowDisplayMetrics_glassScale(metrics);
-    (*win).refreshHz = WindowDisplayMetrics_refreshHz(metrics);
+    (*x).displayMetrics = *metrics;
+    (*x).displayScale = WindowDisplayMetrics_osScale(metrics);
+    (*x).physicalScale = WindowDisplayMetrics_glassScale(metrics);
+    (*x).refreshHz = WindowDisplayMetrics_refreshHz(metrics);
     return changed;
 }
 
 ;;GETTER
-WindowDisplayMetrics macOSWindow_displayMetrics(const MacOSWindow *win)
+WindowDisplayMetrics macOSWindow_displayMetrics(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return WindowDisplayMetrics();
 
-    return (*win).displayMetrics;
+    return (*x).displayMetrics;
 }
 
 ;;GETTER
-f32 macOSWindow_displayScale(const MacOSWindow *win)
+f32 macOSWindow_displayScale(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 1.0f;
 
-    return (*win).displayScale;
+    return (*x).displayScale;
 }
 
 ;;SETTER
-fn macOSWindow_setPhysicalScale(MacOSWindow *win, f32 physicalScale)
+fn macOSWindow_setPhysicalScale(MacOSWindow win, f32 physicalScale)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
     if(!isnan(physicalScale) && !isinf(physicalScale) && physicalScale > 0.0f)
-        (*win).physicalScale = physicalScale;
+        (*x).physicalScale = physicalScale;
 }
 
 ;;GETTER
-f32 macOSWindow_physicalScale(const MacOSWindow *win)
+f32 macOSWindow_physicalScale(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 1.0f;
 
-    return (*win).physicalScale;
+    return (*x).physicalScale;
 }
 
 ;;GETTER
-f32 macOSWindow_refreshHz(const MacOSWindow *win)
+f32 macOSWindow_refreshHz(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 60.0f;
 
-    return (*win).refreshHz;
+    return (*x).refreshHz;
 }
 
 ;;SETTER
-fn macOSWindow_setScreenMaxPx(MacOSWindow *win, u32 maxW, u32 maxH)
+fn macOSWindow_setScreenMaxPx(MacOSWindow win, u32 maxW, u32 maxH)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
     if(maxW > 0)
-        (*win).screenMaxWidthPx = maxW;
+        (*x).screenMaxWidthPx = maxW;
 
     if(maxH > 0)
-        (*win).screenMaxHeightPx = maxH;
+        (*x).screenMaxHeightPx = maxH;
 }
 
 ;;GETTER
-u32 macOSWindow_screenMaxWidthPx(const MacOSWindow *win)
+u32 macOSWindow_screenMaxWidthPx(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 1920;
 
-    return (*win).screenMaxWidthPx;
+    return (*x).screenMaxWidthPx;
 }
 
 ;;GETTER
-u32 macOSWindow_screenMaxHeightPx(const MacOSWindow *win)
+u32 macOSWindow_screenMaxHeightPx(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 1080;
 
-    return (*win).screenMaxHeightPx;
+    return (*x).screenMaxHeightPx;
 }
 
 ;;SETTER
-static fn macOSWindow_storeTrafficLightEnabled(MacOSWindow *win, u32 idx, bool enabled)
+static fn macOSWindow_storeTrafficLightEnabled(MacOSWindow win, u32 idx, bool enabled)
 {
-    if(!win || idx >= TRAFFIC_LIGHT_COUNT)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED || idx >= TRAFFIC_LIGHT_COUNT)
         return;
 
-    (*win).trafficLightEnabled[idx] = enabled;
+    (*x).trafficLightEnabled[idx] = enabled;
 }
 
-fn macOSWindow_setTrafficLightEnabled(MacOSWindow *win, MacOSTrafficLight light, bool enabled)
+fn macOSWindow_setTrafficLightEnabled(MacOSWindow win, MacOSTrafficLight light, bool enabled)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     u32 idx = (u32) light;
@@ -1168,30 +1257,32 @@ fn macOSWindow_setTrafficLightEnabled(MacOSWindow *win, MacOSTrafficLight light,
 }
 
 ;;GETTER
-bool macOSWindow_isTrafficLightEnabled(const MacOSWindow *win, MacOSTrafficLight light)
+bool macOSWindow_isTrafficLightEnabled(MacOSWindow win, MacOSTrafficLight light)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
     u32 idx = (u32) light;
     if(idx >= TRAFFIC_LIGHT_COUNT)
         return false;
 
-    return (*win).trafficLightEnabled[idx];
+    return (*x).trafficLightEnabled[idx];
 }
 
 ;;SETTER
-static fn macOSWindow_storeTrafficLightVisible(MacOSWindow *win, u32 idx, bool visible)
+static fn macOSWindow_storeTrafficLightVisible(MacOSWindow win, u32 idx, bool visible)
 {
-    if(!win || idx >= TRAFFIC_LIGHT_COUNT)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED || idx >= TRAFFIC_LIGHT_COUNT)
         return;
 
-    (*win).trafficLightVisible[idx] = visible;
+    (*x).trafficLightVisible[idx] = visible;
 }
 
-fn macOSWindow_setTrafficLightVisible(MacOSWindow *win, MacOSTrafficLight light, bool visible)
+fn macOSWindow_setTrafficLightVisible(MacOSWindow win, MacOSTrafficLight light, bool visible)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     u32 idx = (u32) light;
@@ -1203,33 +1294,35 @@ fn macOSWindow_setTrafficLightVisible(MacOSWindow *win, MacOSTrafficLight light,
 }
 
 ;;GETTER
-bool macOSWindow_isTrafficLightVisible(const MacOSWindow *win, MacOSTrafficLight light)
+bool macOSWindow_isTrafficLightVisible(MacOSWindow win, MacOSTrafficLight light)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
     u32 idx = (u32) light;
     if(idx >= TRAFFIC_LIGHT_COUNT)
         return false;
 
-    return (*win).trafficLightVisible[idx];
+    return (*x).trafficLightVisible[idx];
 }
 
 ;;SETTER
-static fn macOSWindow_storeTrafficLightOrder(MacOSWindow *win, u32 s0, u32 s1, u32 s2)
+static fn macOSWindow_storeTrafficLightOrder(MacOSWindow win, u32 s0, u32 s1, u32 s2)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).trafficLightOrder[0] = s0;
-    (*win).trafficLightOrder[1] = s1;
-    (*win).trafficLightOrder[2] = s2;
+    (*x).trafficLightOrder[0] = s0;
+    (*x).trafficLightOrder[1] = s1;
+    (*x).trafficLightOrder[2] = s2;
 }
 
-fn macOSWindow_setTrafficLightOrder(MacOSWindow *win, MacOSTrafficLight first,
+fn macOSWindow_setTrafficLightOrder(MacOSWindow win, MacOSTrafficLight first,
                                     MacOSTrafficLight second, MacOSTrafficLight third)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     u32 a = (u32) first;
@@ -1247,17 +1340,18 @@ fn macOSWindow_setTrafficLightOrder(MacOSWindow *win, MacOSTrafficLight first,
 }
 
 ;;GETTER
-u32 macOSWindow_trafficLightAtSlot(const MacOSWindow *win, u32 slot)
+u32 macOSWindow_trafficLightAtSlot(MacOSWindow win, u32 slot)
 {
-    if(!win || slot >= TRAFFIC_LIGHT_COUNT)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED || slot >= TRAFFIC_LIGHT_COUNT)
         return 0;
 
-    return (*win).trafficLightOrder[slot];
+    return (*x).trafficLightOrder[slot];
 }
 
-fn macOSWindow_setTrafficLightIndex(MacOSWindow *win, MacOSTrafficLight light, u32 slotIndex)
+fn macOSWindow_setTrafficLightIndex(MacOSWindow win, MacOSTrafficLight light, u32 slotIndex)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     u32 target = (u32) light;
@@ -1290,9 +1384,9 @@ fn macOSWindow_setTrafficLightIndex(MacOSWindow *win, MacOSTrafficLight light, u
     macOSWindow_cocoaRefreshTrafficLights(win);
 }
 
-u32 macOSWindow_trafficLightIndex(const MacOSWindow *win, MacOSTrafficLight light)
+u32 macOSWindow_trafficLightIndex(MacOSWindow win, MacOSTrafficLight light)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return 0;
 
     u32 target = (u32) light;
@@ -1309,19 +1403,20 @@ u32 macOSWindow_trafficLightIndex(const MacOSWindow *win, MacOSTrafficLight ligh
 }
 
 ;;SETTER
-static fn macOSWindow_storeTrafficLightPosition(MacOSWindow *win, f32 x, f32 y, bool custom)
+static fn macOSWindow_storeTrafficLightPosition(MacOSWindow win, f32 x, f32 y, bool custom)
 {
-    if(!win)
+    MacOSWindowData *d = win.pointer;
+    if(!d || d == FREED)
         return;
 
-    (*win).trafficLightHasCustomOrigin = custom;
-    (*win).trafficLightOriginX = x;
-    (*win).trafficLightOriginY = y;
+    (*d).trafficLightHasCustomOrigin = custom;
+    (*d).trafficLightOriginX = x;
+    (*d).trafficLightOriginY = y;
 }
 
-fn macOSWindow_setTrafficLightPosition(MacOSWindow *win, f32 x, f32 y)
+fn macOSWindow_setTrafficLightPosition(MacOSWindow win, f32 x, f32 y)
 {
-    if(!win || isnan(x) || isinf(x) || isnan(y) || isinf(y))
+    if(!win.pointer || win.pointer == FREED || isnan(x) || isinf(x) || isnan(y) || isinf(y))
         return;
 
     macOSWindow_storeTrafficLightPosition(win, x, y, true);
@@ -1329,24 +1424,26 @@ fn macOSWindow_setTrafficLightPosition(MacOSWindow *win, f32 x, f32 y)
 }
 
 ;;GETTER
-static f32 macOSWindow_trafficLightOriginX(const MacOSWindow *win)
+static f32 macOSWindow_trafficLightOriginX(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 0.0f;
 
-    return (*win).trafficLightOriginX;
+    return (*x).trafficLightOriginX;
 }
 
 ;;GETTER
-static f32 macOSWindow_trafficLightOriginY(const MacOSWindow *win)
+static f32 macOSWindow_trafficLightOriginY(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 0.0f;
 
-    return (*win).trafficLightOriginY;
+    return (*x).trafficLightOriginY;
 }
 
-fn macOSWindow_trafficLightPosition(const MacOSWindow *win, f32 *outX, f32 *outY)
+fn macOSWindow_trafficLightPosition(MacOSWindow win, f32 *outX, f32 *outY)
 {
     if(outX)
         *outX = macOSWindow_trafficLightOriginX(win);
@@ -1356,65 +1453,71 @@ fn macOSWindow_trafficLightPosition(const MacOSWindow *win, f32 *outX, f32 *outY
 }
 
 ;;GETTER
-bool macOSWindow_trafficLightHasCustomOrigin(const MacOSWindow *win)
+bool macOSWindow_trafficLightHasCustomOrigin(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return (*win).trafficLightHasCustomOrigin;
+    return (*x).trafficLightHasCustomOrigin;
 }
 
 ;;GETTER
-bool macOSWindow_trafficLightHasBaseline(const MacOSWindow *win)
+bool macOSWindow_trafficLightHasBaseline(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return (*win).trafficLightHasBaseline;
+    return (*x).trafficLightHasBaseline;
 }
 
 ;;GETTER
-f32 macOSWindow_trafficLightDefaultOriginX(const MacOSWindow *win)
+f32 macOSWindow_trafficLightDefaultOriginX(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 0.0f;
 
-    return (*win).trafficLightDefaultOriginX;
+    return (*x).trafficLightDefaultOriginX;
 }
 
 ;;GETTER
-f32 macOSWindow_trafficLightDefaultOriginY(const MacOSWindow *win)
+f32 macOSWindow_trafficLightDefaultOriginY(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 0.0f;
 
-    return (*win).trafficLightDefaultOriginY;
+    return (*x).trafficLightDefaultOriginY;
 }
 
 ;;GETTER
-f32 macOSWindow_trafficLightDefaultStride(const MacOSWindow *win)
+f32 macOSWindow_trafficLightDefaultStride(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 20.0f;
 
-    return (*win).trafficLightDefaultStride;
+    return (*x).trafficLightDefaultStride;
 }
 
 ;;SETTER
-fn macOSWindow_setTrafficLightBaseline(MacOSWindow *win, f32 x, f32 y, f32 stride)
+fn macOSWindow_setTrafficLightBaseline(MacOSWindow win, f32 x, f32 y, f32 stride)
 {
-    if(!win)
+    MacOSWindowData *d = win.pointer;
+    if(!d || d == FREED)
         return;
 
-    (*win).trafficLightHasBaseline = true;
-    (*win).trafficLightDefaultOriginX = x;
-    (*win).trafficLightDefaultOriginY = y;
-    (*win).trafficLightDefaultStride = stride > 1.0f ? stride : 20.0f;
+    (*d).trafficLightHasBaseline = true;
+    (*d).trafficLightDefaultOriginX = x;
+    (*d).trafficLightDefaultOriginY = y;
+    (*d).trafficLightDefaultStride = stride > 1.0f ? stride : 20.0f;
 }
 
-fn macOSWindow_resetTrafficLights(MacOSWindow *win)
+fn macOSWindow_resetTrafficLights(MacOSWindow win)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeTrafficLightEnabled(win, 0, true);
@@ -1430,9 +1533,9 @@ fn macOSWindow_resetTrafficLights(MacOSWindow *win)
     macOSWindow_cocoaRefreshTrafficLights(win);
 }
 
-fn macOSWindow_refreshTrafficLights(MacOSWindow *win)
+fn macOSWindow_refreshTrafficLights(MacOSWindow win)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_cocoaRefreshTrafficLights(win);
@@ -1444,17 +1547,18 @@ bool macOSWindow_hasLiquidGlass()
 }
 
 ;;SETTER
-static fn macOSWindow_storeBackdrop(MacOSWindow *win, MacOSBackdropMode mode)
+static fn macOSWindow_storeBackdrop(MacOSWindow win, MacOSBackdropMode mode)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).backdrop = mode;
+    (*x).backdrop = mode;
 }
 
-fn macOSWindow_setBackdrop(MacOSWindow *win, MacOSBackdropMode mode)
+fn macOSWindow_setBackdrop(MacOSWindow win, MacOSBackdropMode mode)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     if((u32) mode > (u32) MACOS_BACKDROP_LIQUID_GLASS)
@@ -1465,26 +1569,28 @@ fn macOSWindow_setBackdrop(MacOSWindow *win, MacOSBackdropMode mode)
 }
 
 ;;GETTER
-MacOSBackdropMode macOSWindow_backdrop(const MacOSWindow *win)
+MacOSBackdropMode macOSWindow_backdrop(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return MACOS_BACKDROP_OPAQUE;
 
-    return (*win).backdrop;
+    return (*x).backdrop;
 }
 
 ;;SETTER
-static fn macOSWindow_storeBlurMaterial(MacOSWindow *win, MacOSBlurMaterial material)
+static fn macOSWindow_storeBlurMaterial(MacOSWindow win, MacOSBlurMaterial material)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).blurMaterial = material;
+    (*x).blurMaterial = material;
 }
 
-fn macOSWindow_setBlurMaterial(MacOSWindow *win, MacOSBlurMaterial material)
+fn macOSWindow_setBlurMaterial(MacOSWindow win, MacOSBlurMaterial material)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     if((u32) material > (u32) MACOS_BLUR_MATERIAL_POPOVER)
@@ -1495,26 +1601,28 @@ fn macOSWindow_setBlurMaterial(MacOSWindow *win, MacOSBlurMaterial material)
 }
 
 ;;GETTER
-MacOSBlurMaterial macOSWindow_blurMaterial(const MacOSWindow *win)
+MacOSBlurMaterial macOSWindow_blurMaterial(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return MACOS_BLUR_MATERIAL_HUD;
 
-    return (*win).blurMaterial;
+    return (*x).blurMaterial;
 }
 
 ;;SETTER
-static fn macOSWindow_storeBlurRadius(MacOSWindow *win, f32 radius)
+static fn macOSWindow_storeBlurRadius(MacOSWindow win, f32 radius)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).blurRadius = radius;
+    (*x).blurRadius = radius;
 }
 
-fn macOSWindow_setBlurRadius(MacOSWindow *win, f32 radius)
+fn macOSWindow_setBlurRadius(MacOSWindow win, f32 radius)
 {
-    if(!win || isnan(radius) || isinf(radius) || radius < 0.0f)
+    if(!win.pointer || win.pointer == FREED || isnan(radius) || isinf(radius) || radius < 0.0f)
         return;
 
     macOSWindow_storeBlurRadius(win, radius);
@@ -1522,26 +1630,28 @@ fn macOSWindow_setBlurRadius(MacOSWindow *win, f32 radius)
 }
 
 ;;GETTER
-f32 macOSWindow_blurRadius(const MacOSWindow *win)
+f32 macOSWindow_blurRadius(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 0.0f;
 
-    return (*win).blurRadius;
+    return (*x).blurRadius;
 }
 
 ;;SETTER
-static fn macOSWindow_storeGlassStyle(MacOSWindow *win, MacOSGlassStyle style)
+static fn macOSWindow_storeGlassStyle(MacOSWindow win, MacOSGlassStyle style)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).glassStyle = style;
+    (*x).glassStyle = style;
 }
 
-fn macOSWindow_setGlassStyle(MacOSWindow *win, MacOSGlassStyle style)
+fn macOSWindow_setGlassStyle(MacOSWindow win, MacOSGlassStyle style)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     if((u32) style > (u32) MACOS_GLASS_STYLE_CLEAR)
@@ -1552,26 +1662,28 @@ fn macOSWindow_setGlassStyle(MacOSWindow *win, MacOSGlassStyle style)
 }
 
 ;;GETTER
-MacOSGlassStyle macOSWindow_glassStyle(const MacOSWindow *win)
+MacOSGlassStyle macOSWindow_glassStyle(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return MACOS_GLASS_STYLE_REGULAR;
 
-    return (*win).glassStyle;
+    return (*x).glassStyle;
 }
 
 ;;SETTER
-static fn macOSWindow_storeGlassCornerRadius(MacOSWindow *win, f32 radius)
+static fn macOSWindow_storeGlassCornerRadius(MacOSWindow win, f32 radius)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).glassCornerRadius = radius;
+    (*x).glassCornerRadius = radius;
 }
 
-fn macOSWindow_setGlassCornerRadius(MacOSWindow *win, f32 radius)
+fn macOSWindow_setGlassCornerRadius(MacOSWindow win, f32 radius)
 {
-    if(!win || isnan(radius) || isinf(radius) || radius < 0.0f)
+    if(!win.pointer || win.pointer == FREED || isnan(radius) || isinf(radius) || radius < 0.0f)
         return;
 
     macOSWindow_storeGlassCornerRadius(win, radius);
@@ -1579,26 +1691,28 @@ fn macOSWindow_setGlassCornerRadius(MacOSWindow *win, f32 radius)
 }
 
 ;;GETTER
-f32 macOSWindow_glassCornerRadius(const MacOSWindow *win)
+f32 macOSWindow_glassCornerRadius(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 0.0f;
 
-    return (*win).glassCornerRadius;
+    return (*x).glassCornerRadius;
 }
 
 ;;SETTER
-static fn macOSWindow_storeGlassTint(MacOSWindow *win, u32 rgba)
+static fn macOSWindow_storeGlassTint(MacOSWindow win, u32 rgba)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).glassTintRgba = rgba;
+    (*x).glassTintRgba = rgba;
 }
 
-fn macOSWindow_setGlassTint(MacOSWindow *win, u32 rgba)
+fn macOSWindow_setGlassTint(MacOSWindow win, u32 rgba)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeGlassTint(win, rgba);
@@ -1606,132 +1720,144 @@ fn macOSWindow_setGlassTint(MacOSWindow *win, u32 rgba)
 }
 
 ;;GETTER
-u32 macOSWindow_glassTint(const MacOSWindow *win)
+u32 macOSWindow_glassTint(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return (*win).glassTintRgba;
+    return (*x).glassTintRgba;
 }
 
 ;;GETTER
-any macOSWindow_effectBridge(const MacOSWindow *win)
+any macOSWindow_effectBridge(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    return (*win).effectBridge;
+    return (*x).effectBridge;
 }
 
 ;;SETTER
-fn macOSWindow_setEffectBridge(MacOSWindow *win, any bridge)
+fn macOSWindow_setEffectBridge(MacOSWindow win, any bridge)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).effectBridge = bridge;
+    (*x).effectBridge = bridge;
 }
 
 ;;SETTER
-fn macOSWindow_setSurfaceHandles(MacOSWindow *win, any view, any layer)
+fn macOSWindow_setSurfaceHandles(MacOSWindow win, any view, any layer)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).surfaceView = view;
-    (*win).surfaceLayer = layer;
+    (*x).surfaceView = view;
+    (*x).surfaceLayer = layer;
 }
 
 ;;GETTER
-any macOSWindow_surfaceLayer(const MacOSWindow *win)
+any macOSWindow_surfaceLayer(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    return (*win).surfaceLayer;
+    return (*x).surfaceLayer;
 }
 
 ;;GETTER
-any macOSWindow_surfaceView(const MacOSWindow *win)
+any macOSWindow_surfaceView(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    return (*win).surfaceView;
+    return (*x).surfaceView;
 }
 
-fn macOSWindow_updateSurfaceLayer(MacOSWindow *win, any iosurface,
+fn macOSWindow_updateSurfaceLayer(MacOSWindow win, any iosurface,
                                   u32 widthPx, u32 heightPx, f32 scale)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_cocoaUpdateSurfaceLayer(win, iosurface, widthPx, heightPx, scale);
 }
 
 ;;GETTER
-any macOSWindow_eventBridge(const MacOSWindow *win)
+any macOSWindow_eventBridge(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    return (*win).eventBridge;
+    return (*x).eventBridge;
 }
 
 ;;SETTER
-fn macOSWindow_setEventBridge(MacOSWindow *win, any bridge)
+fn macOSWindow_setEventBridge(MacOSWindow win, any bridge)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).eventBridge = bridge;
+    (*x).eventBridge = bridge;
 }
 
 ;;GETTER
-any macOSWindow_contentView(const MacOSWindow *win)
+any macOSWindow_contentView(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return nullptr;
 
-    return (*win).contentView;
+    return (*x).contentView;
 }
 
 ;;SETTER
-fn macOSWindow_setContentView(MacOSWindow *win, any view)
+fn macOSWindow_setContentView(MacOSWindow win, any view)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).contentView = view;
+    (*x).contentView = view;
 }
 
 ;;SETTER
-fn macOSWindow_setCallbacks(MacOSWindow *win, const WindowEventCallbacks *callbacks)
+fn macOSWindow_setCallbacks(MacOSWindow win, const WindowEventCallbacks *callbacks)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
     if(!callbacks)
     {
         WindowEventCallbacks zero;
         memset(&zero, 0, sizeof(WindowEventCallbacks));
-        (*win).callbacks = zero;
+        (*x).callbacks = zero;
         return;
     }
 
-    (*win).callbacks = *callbacks;
+    (*x).callbacks = *callbacks;
 }
 
 ;;GETTER
-static WindowEventCallbacks macOSWindow_callbacksCopy(const MacOSWindow *win)
+static WindowEventCallbacks macOSWindow_callbacksCopy(MacOSWindow win)
 {
     WindowEventCallbacks empty;
     memset(&empty, 0, sizeof(WindowEventCallbacks));
 
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return empty;
 
-    return (*win).callbacks;
+    return (*x).callbacks;
 }
 
 bool macOSWindow_waitEvents()
@@ -1755,15 +1881,16 @@ fn macOSWindow_wake()
 }
 
 ;;GETTER
-bool macOSWindow_shouldClose(const MacOSWindow *win)
+bool macOSWindow_shouldClose(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return atomic_load(&(*win).shouldClose);
+    return atomic_load(&(*x).shouldClose);
 }
 
-fn macOSWindow_setShouldClose(MacOSWindow *win, bool shouldClose)
+fn macOSWindow_setShouldClose(MacOSWindow win, bool shouldClose)
 {
     _Atomic bool *atom = (_Atomic bool*) macOSWindow_shouldCloseAtom(win);
     if(!atom)
@@ -1772,7 +1899,7 @@ fn macOSWindow_setShouldClose(MacOSWindow *win, bool shouldClose)
     atomic_store(atom, shouldClose);
 }
 
-fn macOSWindow_setInputEnabled(MacOSWindow *win, bool enabled)
+fn macOSWindow_setInputEnabled(MacOSWindow win, bool enabled)
 {
     _Atomic bool *atom = (_Atomic bool*) macOSWindow_inputEnabledAtom(win);
     if(!atom)
@@ -1782,15 +1909,16 @@ fn macOSWindow_setInputEnabled(MacOSWindow *win, bool enabled)
 }
 
 ;;GETTER
-bool macOSWindow_isInputEnabled(const MacOSWindow *win)
+bool macOSWindow_isInputEnabled(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return atomic_load(&(*win).inputEnabled);
+    return atomic_load(&(*x).inputEnabled);
 }
 
-static u32 macOSWindow_incHandoffDepth(MacOSWindow *win)
+static u32 macOSWindow_incHandoffDepth(MacOSWindow win)
 {
     _Atomic u32 *atom = (_Atomic u32*) macOSWindow_handoffAtom(win);
     if(!atom)
@@ -1799,7 +1927,7 @@ static u32 macOSWindow_incHandoffDepth(MacOSWindow *win)
     return atomic_fetch_add(atom, 1);
 }
 
-static u32 macOSWindow_decHandoffDepth(MacOSWindow *win)
+static u32 macOSWindow_decHandoffDepth(MacOSWindow win)
 {
     _Atomic u32 *atom = (_Atomic u32*) macOSWindow_handoffAtom(win);
     if(!atom)
@@ -1816,17 +1944,18 @@ static u32 macOSWindow_decHandoffDepth(MacOSWindow *win)
 }
 
 ;;GETTER
-static u32 macOSWindow_handoffDepthValue(const MacOSWindow *win)
+static u32 macOSWindow_handoffDepthValue(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 0;
 
-    return atomic_load(&(*win).handoffDepth);
+    return atomic_load(&(*x).handoffDepth);
 }
 
-fn macOSWindow_beginHandoff(MacOSWindow *win)
+fn macOSWindow_beginHandoff(MacOSWindow win)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     u32 prev = macOSWindow_incHandoffDepth(win);
@@ -1838,9 +1967,9 @@ fn macOSWindow_beginHandoff(MacOSWindow *win)
     }
 }
 
-fn macOSWindow_endHandoff(MacOSWindow *win)
+fn macOSWindow_endHandoff(MacOSWindow win)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     u32 prev = macOSWindow_decHandoffDepth(win);
@@ -1852,12 +1981,12 @@ fn macOSWindow_endHandoff(MacOSWindow *win)
     }
 }
 
-bool macOSWindow_isInLiveResize(const MacOSWindow *win)
+bool macOSWindow_isInLiveResize(MacOSWindow win)
 {
     return macOSWindow_handoffDepthValue(win) > 0;
 }
 
-fn macOSWindow_storeOccluded(MacOSWindow *win, bool occluded)
+fn macOSWindow_storeOccluded(MacOSWindow win, bool occluded)
 {
     _Atomic bool *atom = (_Atomic bool*) macOSWindow_occludedAtom(win);
     if(!atom)
@@ -1867,15 +1996,16 @@ fn macOSWindow_storeOccluded(MacOSWindow *win, bool occluded)
 }
 
 ;;GETTER
-bool macOSWindow_isOccluded(const MacOSWindow *win)
+bool macOSWindow_isOccluded(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return atomic_load(&(*win).occluded);
+    return atomic_load(&(*x).occluded);
 }
 
-fn macOSWindow_storeEventFocused(MacOSWindow *win, bool focused)
+fn macOSWindow_storeEventFocused(MacOSWindow win, bool focused)
 {
     _Atomic bool *atom = (_Atomic bool*) macOSWindow_eventFocusedAtom(win);
     if(!atom)
@@ -1885,33 +2015,36 @@ fn macOSWindow_storeEventFocused(MacOSWindow *win, bool focused)
 }
 
 ;;GETTER
-bool macOSWindow_isEventFocused(const MacOSWindow *win)
+bool macOSWindow_isEventFocused(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return atomic_load(&(*win).eventFocused);
+    return atomic_load(&(*x).eventFocused);
 }
 
 ;;GETTER
-bool macOSWindow_isEventMinimized(const MacOSWindow *win)
+bool macOSWindow_isEventMinimized(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return atomic_load(&(*win).eventMinimized);
+    return atomic_load(&(*x).eventMinimized);
 }
 
 ;;GETTER
-bool macOSWindow_isEventFullscreen(const MacOSWindow *win)
+bool macOSWindow_isEventFullscreen(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return atomic_load(&(*win).eventFullscreen);
+    return atomic_load(&(*x).eventFullscreen);
 }
 
-fn macOSWindow_storeFullscreenTransition(MacOSWindow *win, bool inTransition)
+fn macOSWindow_storeFullscreenTransition(MacOSWindow win, bool inTransition)
 {
     _Atomic bool *atom = (_Atomic bool*) macOSWindow_fullscreenTransitionAtom(win);
     if(!atom)
@@ -1921,17 +2054,18 @@ fn macOSWindow_storeFullscreenTransition(MacOSWindow *win, bool inTransition)
 }
 
 ;;GETTER
-bool macOSWindow_isInFullscreenTransition(const MacOSWindow *win)
+bool macOSWindow_isInFullscreenTransition(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return false;
 
-    return atomic_load(&(*win).fullscreenTransition);
+    return atomic_load(&(*x).fullscreenTransition);
 }
 
-bool macOSWindow_fireCloseRequested(MacOSWindow *win)
+bool macOSWindow_fireCloseRequested(MacOSWindow win)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return true;
 
     WindowEventCallbacks cb = macOSWindow_callbacksCopy(win);
@@ -1947,9 +2081,9 @@ bool macOSWindow_fireCloseRequested(MacOSWindow *win)
     return true;
 }
 
-fn macOSWindow_fireClosed(MacOSWindow *win)
+fn macOSWindow_fireClosed(MacOSWindow win)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_setShouldClose(win, true);
@@ -1958,9 +2092,9 @@ fn macOSWindow_fireClosed(MacOSWindow *win)
         cb.onClosed(cb.userdata);
 }
 
-fn macOSWindow_fireResize(MacOSWindow *win, u32 widthPx, u32 heightPx, f32 displayScale)
+fn macOSWindow_fireResize(MacOSWindow win, u32 widthPx, u32 heightPx, f32 displayScale)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeSizePx(win, (i32) widthPx, (i32) heightPx);
@@ -1970,26 +2104,28 @@ fn macOSWindow_fireResize(MacOSWindow *win, u32 widthPx, u32 heightPx, f32 displ
 }
 
 ;;GETTER
-u64 macOSWindow_lastResizePaintNs(const MacOSWindow *win)
+u64 macOSWindow_lastResizePaintNs(MacOSWindow win)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return 0ULL;
 
-    return (*win).lastResizePaintNs;
+    return (*x).lastResizePaintNs;
 }
 
 ;;SETTER
-fn macOSWindow_setLastResizePaintNs(MacOSWindow *win, u64 ns)
+fn macOSWindow_setLastResizePaintNs(MacOSWindow win, u64 ns)
 {
-    if(!win)
+    MacOSWindowData *x = win.pointer;
+    if(!x || x == FREED)
         return;
 
-    (*win).lastResizePaintNs = ns;
+    (*x).lastResizePaintNs = ns;
 }
 
-fn macOSWindow_fireResizePaint(MacOSWindow *win, u32 widthPx, u32 heightPx, f32 displayScale)
+fn macOSWindow_fireResizePaint(MacOSWindow win, u32 widthPx, u32 heightPx, f32 displayScale)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_setLastResizePaintNs(win, NanoTime_now());
@@ -1998,9 +2134,9 @@ fn macOSWindow_fireResizePaint(MacOSWindow *win, u32 widthPx, u32 heightPx, f32 
         cb.onResizePaint(cb.userdata, widthPx, heightPx, displayScale);
 }
 
-fn macOSWindow_fireLiveResizeTick(MacOSWindow *win)
+fn macOSWindow_fireLiveResizeTick(MacOSWindow win)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     WindowEventCallbacks cb = macOSWindow_callbacksCopy(win);
@@ -2008,9 +2144,9 @@ fn macOSWindow_fireLiveResizeTick(MacOSWindow *win)
         cb.onLiveResizeTick(cb.userdata);
 }
 
-fn macOSWindow_fireMove(MacOSWindow *win, i32 x, i32 y)
+fn macOSWindow_fireMove(MacOSWindow win, i32 x, i32 y)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeOrigin(win, x, y);
@@ -2019,9 +2155,9 @@ fn macOSWindow_fireMove(MacOSWindow *win, i32 x, i32 y)
         cb.onMove(cb.userdata, x, y);
 }
 
-fn macOSWindow_fireFocusChanged(MacOSWindow *win, bool focused)
+fn macOSWindow_fireFocusChanged(MacOSWindow win, bool focused)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeEventFocused(win, focused);
@@ -2030,9 +2166,9 @@ fn macOSWindow_fireFocusChanged(MacOSWindow *win, bool focused)
         cb.onFocusChanged(cb.userdata, focused);
 }
 
-fn macOSWindow_fireOcclusionChanged(MacOSWindow *win, bool visible)
+fn macOSWindow_fireOcclusionChanged(MacOSWindow win, bool visible)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeOccluded(win, !visible);
@@ -2041,9 +2177,9 @@ fn macOSWindow_fireOcclusionChanged(MacOSWindow *win, bool visible)
         cb.onOcclusionChanged(cb.userdata, visible);
 }
 
-fn macOSWindow_fireMinimizedChanged(MacOSWindow *win, bool minimized)
+fn macOSWindow_fireMinimizedChanged(MacOSWindow win, bool minimized)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeMinimized(win, minimized);
@@ -2052,9 +2188,9 @@ fn macOSWindow_fireMinimizedChanged(MacOSWindow *win, bool minimized)
         cb.onMinimizedChanged(cb.userdata, minimized);
 }
 
-fn macOSWindow_fireFullscreenChanged(MacOSWindow *win, bool fullscreen)
+fn macOSWindow_fireFullscreenChanged(MacOSWindow win, bool fullscreen)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeFullscreen(win, fullscreen);
@@ -2063,9 +2199,9 @@ fn macOSWindow_fireFullscreenChanged(MacOSWindow *win, bool fullscreen)
         cb.onFullscreenChanged(cb.userdata, fullscreen);
 }
 
-fn macOSWindow_fireScreenChanged(MacOSWindow *win, f32 displayScale, f32 refreshHz)
+fn macOSWindow_fireScreenChanged(MacOSWindow win, f32 displayScale, f32 refreshHz)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_setDisplayMetrics(win, displayScale, refreshHz);
@@ -2074,9 +2210,9 @@ fn macOSWindow_fireScreenChanged(MacOSWindow *win, f32 displayScale, f32 refresh
         cb.onScreenChanged(cb.userdata, displayScale, refreshHz);
 }
 
-fn macOSWindow_fireScaleChanged(MacOSWindow *win, const WindowDisplayMetrics *metrics)
+fn macOSWindow_fireScaleChanged(MacOSWindow win, const WindowDisplayMetrics *metrics)
 {
-    if(!win || !metrics)
+    if(!win.pointer || win.pointer == FREED || !metrics)
         return;
 
     if(!WindowDisplayMetrics_validate(metrics))
@@ -2089,9 +2225,9 @@ fn macOSWindow_fireScaleChanged(MacOSWindow *win, const WindowDisplayMetrics *me
         cb.onScaleChanged(cb.userdata, &snap);
 }
 
-fn macOSWindow_firePointer(MacOSWindow *win, f32 xPx, f32 yPx, u32 buttonMask)
+fn macOSWindow_firePointer(MacOSWindow win, f32 xPx, f32 yPx, u32 buttonMask)
 {
-    if(!win || !macOSWindow_isInputEnabled(win))
+    if(!win.pointer || win.pointer == FREED || !macOSWindow_isInputEnabled(win))
         return;
 
     WindowEventCallbacks cb = macOSWindow_callbacksCopy(win);
@@ -2099,10 +2235,10 @@ fn macOSWindow_firePointer(MacOSWindow *win, f32 xPx, f32 yPx, u32 buttonMask)
         cb.onPointer(cb.userdata, xPx, yPx, buttonMask);
 }
 
-fn macOSWindow_fireMouseButton(MacOSWindow *win, i32 button, bool down,
+fn macOSWindow_fireMouseButton(MacOSWindow win, i32 button, bool down,
                                f32 xPx, f32 yPx, u32 modifiers)
 {
-    if(!win || !macOSWindow_isInputEnabled(win))
+    if(!win.pointer || win.pointer == FREED || !macOSWindow_isInputEnabled(win))
         return;
 
     WindowEventCallbacks cb = macOSWindow_callbacksCopy(win);
@@ -2110,10 +2246,10 @@ fn macOSWindow_fireMouseButton(MacOSWindow *win, i32 button, bool down,
         cb.onMouseButton(cb.userdata, button, down, xPx, yPx, modifiers);
 }
 
-fn macOSWindow_fireScroll(MacOSWindow *win, f32 xPx, f32 yPx,
+fn macOSWindow_fireScroll(MacOSWindow win, f32 xPx, f32 yPx,
                           f32 dxPx, f32 dyPx, u32 modifiers)
 {
-    if(!win || !macOSWindow_isInputEnabled(win))
+    if(!win.pointer || win.pointer == FREED || !macOSWindow_isInputEnabled(win))
         return;
 
     WindowEventCallbacks cb = macOSWindow_callbacksCopy(win);
@@ -2121,9 +2257,9 @@ fn macOSWindow_fireScroll(MacOSWindow *win, f32 xPx, f32 yPx,
         cb.onScroll(cb.userdata, xPx, yPx, dxPx, dyPx, modifiers);
 }
 
-fn macOSWindow_fireZoom(MacOSWindow *win, f32 magnification)
+fn macOSWindow_fireZoom(MacOSWindow win, f32 magnification)
 {
-    if(!win || !macOSWindow_isInputEnabled(win))
+    if(!win.pointer || win.pointer == FREED || !macOSWindow_isInputEnabled(win))
         return;
 
     WindowEventCallbacks cb = macOSWindow_callbacksCopy(win);
@@ -2131,9 +2267,9 @@ fn macOSWindow_fireZoom(MacOSWindow *win, f32 magnification)
         cb.onZoom(cb.userdata, magnification);
 }
 
-fn macOSWindow_fireKey(MacOSWindow *win, i32 keyCode, u32 modifiers, bool down, bool isRepeat)
+fn macOSWindow_fireKey(MacOSWindow win, i32 keyCode, u32 modifiers, bool down, bool isRepeat)
 {
-    if(!win || !macOSWindow_isInputEnabled(win))
+    if(!win.pointer || win.pointer == FREED || !macOSWindow_isInputEnabled(win))
         return;
 
     WindowEventCallbacks cb = macOSWindow_callbacksCopy(win);
@@ -2141,9 +2277,9 @@ fn macOSWindow_fireKey(MacOSWindow *win, i32 keyCode, u32 modifiers, bool down, 
         cb.onKey(cb.userdata, keyCode, modifiers, down, isRepeat);
 }
 
-fn macOSWindow_fireText(MacOSWindow *win, string utf8Text)
+fn macOSWindow_fireText(MacOSWindow win, string utf8Text)
 {
-    if(!win || !utf8Text || !macOSWindow_isInputEnabled(win))
+    if(!win.pointer || win.pointer == FREED || !utf8Text || !macOSWindow_isInputEnabled(win))
         return;
 
     WindowEventCallbacks cb = macOSWindow_callbacksCopy(win);
@@ -2151,9 +2287,9 @@ fn macOSWindow_fireText(MacOSWindow *win, string utf8Text)
         cb.onText(cb.userdata, utf8Text);
 }
 
-fn macOSWindow_fireTouch(MacOSWindow *win, u64 touchId, u32 phase, f32 xPx, f32 yPx)
+fn macOSWindow_fireTouch(MacOSWindow win, u64 touchId, u32 phase, f32 xPx, f32 yPx)
 {
-    if(!win || !macOSWindow_isInputEnabled(win))
+    if(!win.pointer || win.pointer == FREED || !macOSWindow_isInputEnabled(win))
         return;
 
     WindowEventCallbacks cb = macOSWindow_callbacksCopy(win);
@@ -2163,156 +2299,156 @@ fn macOSWindow_fireTouch(MacOSWindow *win, u64 touchId, u32 phase, f32 xPx, f32 
 
 #if !defined(VEX_PLATFORM_APPLE)
 
-fn macOSWindow_cocoaApplyTitle(MacOSWindow *win)
+fn macOSWindow_cocoaApplyTitle(MacOSWindow win)
 {
     (discard) win;
 }
 
-fn macOSWindow_cocoaApplySizePx(MacOSWindow *win)
+fn macOSWindow_cocoaApplySizePx(MacOSWindow win)
 {
     (discard) win;
 }
 
-fn macOSWindow_cocoaApplyMinSizePx(MacOSWindow *win)
+fn macOSWindow_cocoaApplyMinSizePx(MacOSWindow win)
 {
     (discard) win;
 }
 
-fn macOSWindow_cocoaApplyMaxSizePx(MacOSWindow *win)
+fn macOSWindow_cocoaApplyMaxSizePx(MacOSWindow win)
 {
     (discard) win;
 }
 
-fn macOSWindow_cocoaApplyOrigin(MacOSWindow *win)
+fn macOSWindow_cocoaApplyOrigin(MacOSWindow win)
 {
     (discard) win;
 }
 
-fn macOSWindow_cocoaApplyVisible(MacOSWindow *win)
+fn macOSWindow_cocoaApplyVisible(MacOSWindow win)
 {
     (discard) win;
 }
 
-fn macOSWindow_cocoaFocus(MacOSWindow *win)
+fn macOSWindow_cocoaFocus(MacOSWindow win)
 {
     (discard) win;
 }
 
-bool macOSWindow_cocoaIsFocused(const MacOSWindow *win)
+bool macOSWindow_cocoaIsFocused(MacOSWindow win)
 {
     return macOSWindow_isEventFocused(win);
 }
 
-fn macOSWindow_cocoaApplyDecoration(MacOSWindow *win)
+fn macOSWindow_cocoaApplyDecoration(MacOSWindow win)
 {
     (discard) win;
 }
 
-fn macOSWindow_cocoaApplyResizable(MacOSWindow *win)
+fn macOSWindow_cocoaApplyResizable(MacOSWindow win)
 {
     (discard) win;
 }
 
-fn macOSWindow_cocoaApplyOpacity(MacOSWindow *win)
+fn macOSWindow_cocoaApplyOpacity(MacOSWindow win)
 {
     (discard) win;
 }
 
-fn macOSWindow_cocoaApplyOpaque(MacOSWindow *win)
+fn macOSWindow_cocoaApplyOpaque(MacOSWindow win)
 {
     (discard) win;
 }
 
-fn macOSWindow_cocoaApplyShadow(MacOSWindow *win)
+fn macOSWindow_cocoaApplyShadow(MacOSWindow win)
 {
     (discard) win;
 }
 
-fn macOSWindow_cocoaApplyAlwaysOnTop(MacOSWindow *win)
+fn macOSWindow_cocoaApplyAlwaysOnTop(MacOSWindow win)
 {
     (discard) win;
 }
 
-fn macOSWindow_cocoaApplyMovableByBackground(MacOSWindow *win)
+fn macOSWindow_cocoaApplyMovableByBackground(MacOSWindow win)
 {
     (discard) win;
 }
 
-fn macOSWindow_cocoaApplyClickThrough(MacOSWindow *win)
+fn macOSWindow_cocoaApplyClickThrough(MacOSWindow win)
 {
     (discard) win;
 }
 
-fn macOSWindow_cocoaApplySharingAllowed(MacOSWindow *win)
+fn macOSWindow_cocoaApplySharingAllowed(MacOSWindow win)
 {
     (discard) win;
 }
 
-fn macOSWindow_cocoaApplyFullscreen(MacOSWindow *win, bool fullscreen)
+fn macOSWindow_cocoaApplyFullscreen(MacOSWindow win, bool fullscreen)
 {
     (discard) win;
     (discard) fullscreen;
 }
 
-fn macOSWindow_cocoaToggleFullscreen(MacOSWindow *win)
+fn macOSWindow_cocoaToggleFullscreen(MacOSWindow win)
 {
     (discard) win;
 }
 
-bool macOSWindow_cocoaIsFullscreen(const MacOSWindow *win)
+bool macOSWindow_cocoaIsFullscreen(MacOSWindow win)
 {
     return macOSWindow_isEventFullscreen(win);
 }
 
-fn macOSWindow_cocoaMinimize(MacOSWindow *win)
+fn macOSWindow_cocoaMinimize(MacOSWindow win)
 {
     (discard) win;
 }
 
-fn macOSWindow_cocoaRestore(MacOSWindow *win)
+fn macOSWindow_cocoaRestore(MacOSWindow win)
 {
     (discard) win;
 }
 
-bool macOSWindow_cocoaIsMinimized(const MacOSWindow *win)
+bool macOSWindow_cocoaIsMinimized(MacOSWindow win)
 {
     return macOSWindow_isEventMinimized(win);
 }
 
-fn macOSWindow_cocoaAttachChild(MacOSWindow *parent, MacOSWindow *child)
+fn macOSWindow_cocoaAttachChild(MacOSWindow parent, MacOSWindow child)
 {
     (discard) parent;
     (discard) child;
 }
 
-fn macOSWindow_cocoaDetachChild(MacOSWindow *parent, MacOSWindow *child)
+fn macOSWindow_cocoaDetachChild(MacOSWindow parent, MacOSWindow child)
 {
     (discard) parent;
     (discard) child;
 }
 
-fn macOSWindow_cocoaApplyCursorType(MacOSWindow *win)
+fn macOSWindow_cocoaApplyCursorType(MacOSWindow win)
 {
     (discard) win;
 }
 
-fn macOSWindow_cocoaApplyCursorLocked(MacOSWindow *win)
+fn macOSWindow_cocoaApplyCursorLocked(MacOSWindow win)
 {
     (discard) win;
 }
 
-fn macOSWindow_cocoaDetachCursorLock(MacOSWindow *win)
+fn macOSWindow_cocoaDetachCursorLock(MacOSWindow win)
 {
     (discard) win;
 }
 
-bool macOSWindow_cocoaRefreshDisplayMetrics(MacOSWindow *win)
+bool macOSWindow_cocoaRefreshDisplayMetrics(MacOSWindow win)
 {
     (discard) win;
     return false;
 }
 
-fn macOSWindow_cocoaRefreshTrafficLights(MacOSWindow *win)
+fn macOSWindow_cocoaRefreshTrafficLights(MacOSWindow win)
 {
     (discard) win;
 }
@@ -2322,22 +2458,22 @@ bool macOSWindow_cocoaHasLiquidGlass()
     return false;
 }
 
-fn macOSWindow_cocoaEffectAttach(MacOSWindow *win)
+fn macOSWindow_cocoaEffectAttach(MacOSWindow win)
 {
     (discard) win;
 }
 
-fn macOSWindow_cocoaEffectDetach(MacOSWindow *win)
+fn macOSWindow_cocoaEffectDetach(MacOSWindow win)
 {
     (discard) win;
 }
 
-fn macOSWindow_cocoaEffectSync(MacOSWindow *win)
+fn macOSWindow_cocoaEffectSync(MacOSWindow win)
 {
     (discard) win;
 }
 
-fn macOSWindow_cocoaUpdateSurfaceLayer(MacOSWindow *win, any iosurface,
+fn macOSWindow_cocoaUpdateSurfaceLayer(MacOSWindow win, any iosurface,
                                        u32 widthPx, u32 heightPx, f32 scale)
 {
     (discard) win;
@@ -2347,12 +2483,12 @@ fn macOSWindow_cocoaUpdateSurfaceLayer(MacOSWindow *win, any iosurface,
     (discard) scale;
 }
 
-fn macOSWindow_cocoaEventAttach(MacOSWindow *win)
+fn macOSWindow_cocoaEventAttach(MacOSWindow win)
 {
     (discard) win;
 }
 
-fn macOSWindow_cocoaEventDetach(MacOSWindow *win)
+fn macOSWindow_cocoaEventDetach(MacOSWindow win)
 {
     (discard) win;
 }

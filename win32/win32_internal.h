@@ -7,7 +7,7 @@
 /**
  * Private internal state for Win32Window allocated from DumbWindow_arena().
  *
- * Window *window                        - bound lifetime Window handle (nullable)
+ * Window window                         - bound lifetime Window handle
  * bool ownsWindow                       - true when constructed via win32Window_0/3
  * utf8 title[256]                       - stored UTF-8 title
  * i32 widthPx                           - configured content width in pixels
@@ -30,8 +30,8 @@
  * _Atomic bool shouldClose              - atomic close latch
  * _Atomic u32 handoffDepth              - balanced live-resize handoff counter
  */
-typedef struct Win32Window {
-    Window *window;
+struct Win32WindowData {
+    Window window;
     bool ownsWindow;
     utf8 title[256];
     i32 widthPx;
@@ -53,6 +53,6 @@ typedef struct Win32Window {
     WindowEventCallbacks callbacks;
     _Atomic bool shouldClose;
     _Atomic u32 handoffDepth;
-} Win32Window;
+};
 
 #endif

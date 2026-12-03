@@ -67,7 +67,7 @@ bool macOSWindow_cocoaHasLiquidGlass()
 }
 
 @interface MacOSSurfaceView : NSView
-@property (nonatomic, assign) MacOSWindow *owner;
+@property (nonatomic, assign) MacOSWindow owner;
 @property (nonatomic, strong) CALayer *surfaceLayer;
 @end
 
@@ -86,8 +86,8 @@ bool macOSWindow_cocoaHasLiquidGlass()
 - (fn)setFrameSize:(NSSize)newSize
 {
     [super setFrameSize:newSize];
-    MacOSWindow *win = self.owner;
-    if(!win)
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     NSWindow *nsWin = [self window];
@@ -212,9 +212,9 @@ static fn configureGlassView(NSView *glassView, MacOSGlassStyle style, f32 corne
     }
 }
 
-fn macOSWindow_cocoaEffectAttach(MacOSWindow *win)
+fn macOSWindow_cocoaEffectAttach(MacOSWindow win)
 {
-    if(!win || macOSWindow_effectBridge(win))
+    if(!win.pointer || win.pointer == FREED || macOSWindow_effectBridge(win))
         return;
 
     any handle = macOSWindow_nativeHandle(win);
@@ -342,9 +342,9 @@ static fn syncTitlebarBackdrop(MacOSEffectBridge *bridge, NSWindow *nsWin, bool 
     [bridge.titlebarBackdropView setHidden:NO];
 }
 
-fn macOSWindow_cocoaEffectDetach(MacOSWindow *win)
+fn macOSWindow_cocoaEffectDetach(MacOSWindow win)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     any rawBridge = macOSWindow_effectBridge(win);
@@ -356,7 +356,10 @@ fn macOSWindow_cocoaEffectDetach(MacOSWindow *win)
         MacOSEffectBridge *bridge = (__bridge MacOSEffectBridge*) rawBridge;
         if(bridge.surfaceView)
         {
-            bridge.surfaceView.owner = nullptr;
+            MacOSWindow empty;
+            empty.id = 0u;
+            empty.pointer = nullptr;
+            bridge.surfaceView.owner = empty;
             if(bridge.surfaceView.surfaceLayer)
             {
                 [bridge.surfaceView.surfaceLayer setContents:nil];
@@ -381,9 +384,9 @@ fn macOSWindow_cocoaEffectDetach(MacOSWindow *win)
     }
 }
 
-fn macOSWindow_cocoaEffectSync(MacOSWindow *win)
+fn macOSWindow_cocoaEffectSync(MacOSWindow win)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     any rawBridge = macOSWindow_effectBridge(win);
@@ -445,10 +448,10 @@ fn macOSWindow_cocoaEffectSync(MacOSWindow *win)
     }
 }
 
-fn macOSWindow_cocoaUpdateSurfaceLayer(MacOSWindow *win, any iosurface,
+fn macOSWindow_cocoaUpdateSurfaceLayer(MacOSWindow win, any iosurface,
                                        u32 widthPx, u32 heightPx, f32 scale)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     any rawLayer = macOSWindow_surfaceLayer(win);

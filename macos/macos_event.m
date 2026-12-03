@@ -300,9 +300,9 @@ static fn releaseObj(any ptr)
 #endif
 }
 
-static fn registerSlot(any nativeWin, MacOSWindow *win)
+static fn registerSlot(any nativeWin, MacOSWindow win)
 {
-    if(!nativeWin || !win)
+    if(!nativeWin || !win.pointer || win.pointer == FREED)
         return;
 
     for(u32 i = 0; i < MAX_WINDOW_SLOTS; i++)
@@ -325,17 +325,21 @@ static fn registerSlot(any nativeWin, MacOSWindow *win)
     }
 }
 
-static fn unregisterSlot(MacOSWindow *win)
+static fn unregisterSlot(MacOSWindow win)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
+
+    MacOSWindow empty;
+    empty.id = 0u;
+    empty.pointer = nullptr;
 
     for(u32 i = 0; i < MAX_WINDOW_SLOTS; i++)
     {
-        if(s_slots[i].win == win)
+        if(s_slots[i].win.pointer == win.pointer)
         {
             s_slots[i].nativeWindow = nullptr;
-            s_slots[i].win = nullptr;
+            s_slots[i].win = empty;
         }
     }
 }
@@ -344,7 +348,7 @@ static fn broadcastShouldClose()
 {
     for(u32 i = 0; i < MAX_WINDOW_SLOTS; i++)
     {
-        if(s_slots[i].win)
+        if(s_slots[i].win.pointer && s_slots[i].win.pointer != FREED)
             macOSWindow_fireCloseRequested(s_slots[i].win);
     }
 }
@@ -410,9 +414,9 @@ static bool isInNakedTitlebarStrip(NSView *view, NSWindow *nsWin, NSEvent *event
     return loc.y >= 0.0 && loc.y <= titlebarH;
 }
 
-static fn fireSettledResizePaint(MacOSWindow *win, NSWindow *nsWin)
+static fn fireSettledResizePaint(MacOSWindow win, NSWindow *nsWin)
 {
-    if(!win || !nsWin)
+    if(!win.pointer || win.pointer == FREED || !nsWin)
         return;
 
     NSView *cv = [nsWin contentView];
@@ -473,7 +477,7 @@ static fn ensureAppDelegate()
 }
 
 @interface MacOSContentView : NSView
-@property (nonatomic, assign) MacOSWindow *owner;
+@property (nonatomic, assign) MacOSWindow owner;
 @end
 
 @implementation MacOSContentView
@@ -496,8 +500,8 @@ static fn ensureAppDelegate()
 
 - (fn)keyDown:(NSEvent*) event
 {
-    MacOSWindow *win = self.owner;
-    if(!win || !macOSWindow_isInputEnabled(win))
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED || !macOSWindow_isInputEnabled(win))
         return;
 
     i32 keyCode = macOSKeyCodeToVex([event keyCode]);
@@ -526,8 +530,8 @@ static fn ensureAppDelegate()
 
 - (fn)keyUp:(NSEvent*) event
 {
-    MacOSWindow *win = self.owner;
-    if(!win || !macOSWindow_isInputEnabled(win))
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED || !macOSWindow_isInputEnabled(win))
         return;
 
     i32 keyCode = macOSKeyCodeToVex([event keyCode]);
@@ -541,8 +545,8 @@ static fn ensureAppDelegate()
 
 - (fn)flagsChanged:(NSEvent*) event
 {
-    MacOSWindow *win = self.owner;
-    if(!win || !macOSWindow_isInputEnabled(win))
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED || !macOSWindow_isInputEnabled(win))
         return;
 
     i32 keyCode = macOSKeyCodeToVex([event keyCode]);
@@ -559,8 +563,8 @@ static fn ensureAppDelegate()
 
 - (fn)dispatchPointerMove:(NSEvent*) event buttonMask:(u32)mask dragButton:(i32)dragBtn
 {
-    MacOSWindow *win = self.owner;
-    if(!win || !macOSWindow_isInputEnabled(win))
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED || !macOSWindow_isInputEnabled(win))
         return;
 
     f32 scale = macOSWindow_displayScale(win);
@@ -588,8 +592,8 @@ static fn ensureAppDelegate()
 
 - (fn)dispatchMouseButton:(NSEvent*) event button:(i32)button down:(bool)down
 {
-    MacOSWindow *win = self.owner;
-    if(!win || !macOSWindow_isInputEnabled(win))
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED || !macOSWindow_isInputEnabled(win))
         return;
 
     f32 scale = macOSWindow_displayScale(win);
@@ -625,8 +629,8 @@ static fn ensureAppDelegate()
 
 - (fn)mouseDown:(NSEvent*) event
 {
-    MacOSWindow *win = self.owner;
-    if(win && macOSWindow_decoration(win) == WINDOW_DECORATION_NAKED)
+    MacOSWindow win = self.owner;
+    if(win.pointer && win.pointer != FREED && macOSWindow_decoration(win) == WINDOW_DECORATION_NAKED)
     {
         NSWindow *nsWin = [self window];
         if(isInNakedTitlebarStrip(self, nsWin, event))
@@ -675,8 +679,8 @@ static fn ensureAppDelegate()
 
 - (fn)scrollWheel:(NSEvent*) event
 {
-    MacOSWindow *win = self.owner;
-    if(!win || !macOSWindow_isInputEnabled(win))
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED || !macOSWindow_isInputEnabled(win))
         return;
 
     f32 scale = macOSWindow_displayScale(win);
@@ -703,8 +707,8 @@ static fn ensureAppDelegate()
 
 - (fn)magnifyWithEvent:(NSEvent*) event
 {
-    MacOSWindow *win = self.owner;
-    if(!win || !macOSWindow_isInputEnabled(win))
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED || !macOSWindow_isInputEnabled(win))
         return;
 
     f32 mag = (f32) [event magnification];
@@ -715,8 +719,8 @@ static fn ensureAppDelegate()
 
 - (fn)dispatchTouches:(NSEvent*) event phaseMask:(NSTouchPhase)phaseMask phaseCode:(u32)code
 {
-    MacOSWindow *win = self.owner;
-    if(!win || !macOSWindow_isInputEnabled(win))
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED || !macOSWindow_isInputEnabled(win))
         return;
 
     NSSet<NSTouch *> *touches = [event touchesMatchingPhase:phaseMask inView:self];
@@ -759,7 +763,7 @@ static fn ensureAppDelegate()
 @end
 
 @interface MacOSWindowDelegate : NSObject <NSWindowDelegate>
-@property (nonatomic, assign) MacOSWindow *owner;
+@property (nonatomic, assign) MacOSWindow owner;
 @property (nonatomic, strong) CADisplayLink *liveResizeDisplayLink;
 - (fn)resumeTrackingDisplayLink:(NSWindow*) nsWin;
 - (fn)pauseTrackingDisplayLink;
@@ -815,8 +819,8 @@ static fn ensureAppDelegate()
 ;;INTENTION("Fires on Thread 0 exclusively in NSEventTrackingRunLoopMode / NSModalPanelRunLoopMode while AppKit blocks Frame_run (live resize, trackpad tap-to-drag / drag-lock release, titlebar move, menu tracking). Yields whenever MacOSSurfaceView -setFrameSize: already painted this vsync or a resize step is pending.")
 - (fn)onLiveResizeDisplayLink:(CADisplayLink*) link
 {
-    MacOSWindow *win = self.owner;
-    if(!win)
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     bool inResize = macOSWindow_isInLiveResize(win);
@@ -856,8 +860,8 @@ static fn ensureAppDelegate()
 - (BOOL)windowShouldClose:(NSWindow*) sender
 {
     (discard) sender;
-    MacOSWindow *win = self.owner;
-    if(!win)
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED)
         return YES;
 
     return macOSWindow_fireCloseRequested(win) ? YES : NO;
@@ -867,8 +871,8 @@ static fn ensureAppDelegate()
 {
     (discard) notification;
     [self stopLiveResizeDisplayLink];
-    MacOSWindow *win = self.owner;
-    if(!win)
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     u32 wid = macOSWindow_windowId(win);
@@ -880,8 +884,8 @@ static fn ensureAppDelegate()
 - (fn)windowWillStartLiveResize:(NSNotification*) notification
 {
     NSWindow *nsWin = (NSWindow*) [notification object];
-    MacOSWindow *win = self.owner;
-    if(!win)
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_beginHandoff(win);
@@ -892,8 +896,8 @@ static fn ensureAppDelegate()
 - (fn)windowDidEndLiveResize:(NSNotification*) notification
 {
     (discard) notification;
-    MacOSWindow *win = self.owner;
-    if(!win)
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_endHandoff(win);
@@ -903,8 +907,8 @@ static fn ensureAppDelegate()
 - (fn)windowDidResize:(NSNotification*) notification
 {
     NSWindow *nsWin = (NSWindow*) [notification object];
-    MacOSWindow *win = self.owner;
-    if(!win || !nsWin)
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED || !nsWin)
         return;
 
     NSView *cv = [nsWin contentView];
@@ -931,8 +935,8 @@ static fn ensureAppDelegate()
 - (fn)windowDidMove:(NSNotification*) notification
 {
     NSWindow *nsWin = (NSWindow*) [notification object];
-    MacOSWindow *win = self.owner;
-    if(!win || !nsWin)
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED || !nsWin)
         return;
 
     f32 scale = macOSWindow_displayScale(win);
@@ -945,8 +949,8 @@ static fn ensureAppDelegate()
 - (fn)windowDidBecomeKey:(NSNotification*) notification
 {
     (discard) notification;
-    MacOSWindow *win = self.owner;
-    if(!win)
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     u32 wid = macOSWindow_windowId(win);
@@ -958,8 +962,8 @@ static fn ensureAppDelegate()
 - (fn)windowDidResignKey:(NSNotification*) notification
 {
     (discard) notification;
-    MacOSWindow *win = self.owner;
-    if(!win)
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     u32 wid = macOSWindow_windowId(win);
@@ -971,8 +975,8 @@ static fn ensureAppDelegate()
 - (fn)windowDidChangeOcclusionState:(NSNotification*) notification
 {
     NSWindow *nsWin = (NSWindow*) [notification object];
-    MacOSWindow *win = self.owner;
-    if(!win || !nsWin)
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED || !nsWin)
         return;
 
     bool visible = (([nsWin occlusionState] & NSWindowOcclusionStateVisible) != 0);
@@ -982,8 +986,8 @@ static fn ensureAppDelegate()
 - (fn)windowDidMiniaturize:(NSNotification*) notification
 {
     (discard) notification;
-    MacOSWindow *win = self.owner;
-    if(!win)
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_fireMinimizedChanged(win, true);
@@ -992,8 +996,8 @@ static fn ensureAppDelegate()
 - (fn)windowDidDeminiaturize:(NSNotification*) notification
 {
     (discard) notification;
-    MacOSWindow *win = self.owner;
-    if(!win)
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_fireMinimizedChanged(win, false);
@@ -1003,8 +1007,8 @@ static fn ensureAppDelegate()
 - (fn)windowWillEnterFullScreen:(NSNotification*) notification
 {
     (discard) notification;
-    MacOSWindow *win = self.owner;
-    if(!win)
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeFullscreenTransition(win, true);
@@ -1014,8 +1018,8 @@ static fn ensureAppDelegate()
 - (fn)windowDidEnterFullScreen:(NSNotification*) notification
 {
     NSWindow *nsWin = (NSWindow*) [notification object];
-    MacOSWindow *win = self.owner;
-    if(!win)
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeFullscreenTransition(win, false);
@@ -1026,8 +1030,8 @@ static fn ensureAppDelegate()
 
 - (fn)windowDidFailToEnterFullScreen:(NSWindow*) window
 {
-    MacOSWindow *win = self.owner;
-    if(!win)
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeFullscreenTransition(win, false);
@@ -1039,8 +1043,8 @@ static fn ensureAppDelegate()
 - (fn)windowWillExitFullScreen:(NSNotification*) notification
 {
     (discard) notification;
-    MacOSWindow *win = self.owner;
-    if(!win)
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeFullscreenTransition(win, true);
@@ -1050,8 +1054,8 @@ static fn ensureAppDelegate()
 - (fn)windowDidExitFullScreen:(NSNotification*) notification
 {
     NSWindow *nsWin = (NSWindow*) [notification object];
-    MacOSWindow *win = self.owner;
-    if(!win)
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeFullscreenTransition(win, false);
@@ -1063,8 +1067,8 @@ static fn ensureAppDelegate()
 
 - (fn)windowDidFailToExitFullScreen:(NSWindow*) window
 {
-    MacOSWindow *win = self.owner;
-    if(!win)
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     macOSWindow_storeFullscreenTransition(win, false);
@@ -1075,8 +1079,8 @@ static fn ensureAppDelegate()
 - (fn)windowDidChangeBackingProperties:(NSNotification*) notification
 {
     NSWindow *nsWin = (NSWindow*) [notification object];
-    MacOSWindow *win = self.owner;
-    if(!win)
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     (discard) macOSWindow_cocoaRefreshDisplayMetrics(win);
@@ -1090,8 +1094,8 @@ static fn ensureAppDelegate()
 - (fn)windowDidChangeScreen:(NSNotification*) notification
 {
     NSWindow *nsWin = (NSWindow*) [notification object];
-    MacOSWindow *win = self.owner;
-    if(!win)
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     [self stopLiveResizeDisplayLink];
@@ -1106,8 +1110,8 @@ static fn ensureAppDelegate()
 - (fn)screenParametersDidChange:(NSNotification*) notification
 {
     (discard) notification;
-    MacOSWindow *win = self.owner;
-    if(!win)
+    MacOSWindow win = self.owner;
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     if(!macOSWindow_cocoaRefreshDisplayMetrics(win))
@@ -1140,8 +1144,8 @@ static fn resumeAllTrackingDisplayLinks()
     s_trackingLinkActive = true;
     for(u32 i = 0; i < MAX_WINDOW_SLOTS; i++)
     {
-        MacOSWindow *win = s_slots[i].win;
-        if(!win)
+        MacOSWindow win = s_slots[i].win;
+        if(!win.pointer || win.pointer == FREED)
             continue;
 
         any rawBridge = macOSWindow_eventBridge(win);
@@ -1164,8 +1168,8 @@ static fn pauseAllTrackingDisplayLinks()
     s_trackingLinkActive = false;
     for(u32 i = 0; i < MAX_WINDOW_SLOTS; i++)
     {
-        MacOSWindow *win = s_slots[i].win;
-        if(!win || macOSWindow_isInLiveResize(win))
+        MacOSWindow win = s_slots[i].win;
+        if(!win.pointer || win.pointer == FREED || macOSWindow_isInLiveResize(win))
             continue;
 
         any rawBridge = macOSWindow_eventBridge(win);
@@ -1218,7 +1222,7 @@ static fn maybeRemoveTrackingObserver()
 
     for(u32 i = 0; i < MAX_WINDOW_SLOTS; i++)
     {
-        if(s_slots[i].win)
+        if(s_slots[i].win.pointer && s_slots[i].win.pointer != FREED)
             return;
     }
 
@@ -1228,9 +1232,9 @@ static fn maybeRemoveTrackingObserver()
     s_trackingLinkActive = false;
 }
 
-fn macOSWindow_cocoaEventAttach(MacOSWindow *win)
+fn macOSWindow_cocoaEventAttach(MacOSWindow win)
 {
-    if(!win || macOSWindow_eventBridge(win))
+    if(!win.pointer || win.pointer == FREED || macOSWindow_eventBridge(win))
         return;
 
     any handle = macOSWindow_nativeHandle(win);
@@ -1278,9 +1282,9 @@ fn macOSWindow_cocoaEventAttach(MacOSWindow *win)
     }
 }
 
-fn macOSWindow_cocoaEventDetach(MacOSWindow *win)
+fn macOSWindow_cocoaEventDetach(MacOSWindow win)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     unregisterSlot(win);
@@ -1299,15 +1303,19 @@ fn macOSWindow_cocoaEventDetach(MacOSWindow *win)
                 [nsWin setDelegate:nil];
         }
 
+        MacOSWindow empty;
+        empty.id = 0u;
+        empty.pointer = nullptr;
+
         if(bridge.delegate)
         {
             [bridge.delegate stopLiveResizeDisplayLink];
             [[NSNotificationCenter defaultCenter] removeObserver:bridge.delegate];
-            bridge.delegate.owner = nullptr;
+            bridge.delegate.owner = empty;
         }
 
         if(bridge.contentView)
-            bridge.contentView.owner = nullptr;
+            bridge.contentView.owner = empty;
 
         macOSWindow_setContentView(win, nullptr);
         macOSWindow_setEventBridge(win, nullptr);

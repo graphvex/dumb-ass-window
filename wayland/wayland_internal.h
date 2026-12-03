@@ -7,7 +7,7 @@
 /**
  * Private internal state for WaylandWindow allocated from DumbWindow_arena().
  *
- * Window *window                     - bound lifetime Window handle (nullable)
+ * Window window                      - bound lifetime Window handle
  * bool ownsWindow                    - true when constructed via waylandWindow_0/3
  * utf8 title[256]                    - stored UTF-8 xdg_toplevel title
  * utf8 appId[128]                    - stored xdg_toplevel app_id
@@ -26,8 +26,8 @@
  * _Atomic bool shouldClose           - atomic close latch
  * _Atomic u32 handoffDepth           - balanced resize handoff counter
  */
-typedef struct WaylandWindow {
-    Window *window;
+struct WaylandWindowData {
+    Window window;
     bool ownsWindow;
     utf8 title[256];
     utf8 appId[128];
@@ -45,6 +45,6 @@ typedef struct WaylandWindow {
     WindowEventCallbacks callbacks;
     _Atomic bool shouldClose;
     _Atomic u32 handoffDepth;
-} WaylandWindow;
+};
 
 #endif

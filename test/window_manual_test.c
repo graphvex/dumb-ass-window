@@ -47,12 +47,17 @@
 static const i32 KEYCODE_ESC = 256;
 
 ;;GETTER
-static MacOSWindow *lab_win(const TrafficLightLabState *st)
+static MacOSWindow lab_win(const TrafficLightLabState *st)
 {
     if(!st)
-        return nullptr;
+    {
+        MacOSWindow empty;
+        empty.id = 0u;
+        empty.pointer = nullptr;
+        return empty;
+    }
 
-    return (MacOSWindow*) (*st).win;
+    return (*st).win;
 }
 
 ;;GETTER
@@ -155,7 +160,7 @@ static bool lab_dirty(const TrafficLightLabState *st)
 }
 
 ;;SETTER
-static fn lab_init(TrafficLightLabState *st, MacOSWindow *win, Graphics *gfx,
+static fn lab_init(TrafficLightLabState *st, MacOSWindow win, Graphics *gfx,
                    CompositorArena *frameArena, CompositeSurface *cs,
                    u32 backingW, u32 backingH)
 {
@@ -238,8 +243,8 @@ static fn renderLabFrame(TrafficLightLabState *st, u32 widthPx, u32 heightPx, f3
     Graphics *gfx = lab_gfx(st);
     CompositorArena *frameArena = lab_frameArena(st);
     CompositeSurface *cs = lab_cs(st);
-    MacOSWindow *win = lab_win(st);
-    if(!gfx || !frameArena || !cs || !win)
+    MacOSWindow win = lab_win(st);
+    if(!gfx || !frameArena || !cs || !win.pointer || win.pointer == FREED)
         return;
 
     Surface *surf = CompositeSurface_surface(cs);
@@ -315,8 +320,8 @@ static fn renderLabFrame(TrafficLightLabState *st, u32 widthPx, u32 heightPx, f3
 static fn onLabResizePaint(any userdata, u32 widthPx, u32 heightPx, f32 scale)
 {
     TrafficLightLabState *st = (TrafficLightLabState*) userdata;
-    MacOSWindow *win = lab_win(st);
-    bool inDrag = win
+    MacOSWindow win = lab_win(st);
+    bool inDrag = win.pointer && win.pointer != FREED
         && macOSWindow_isInLiveResize(win)
         && !macOSWindow_isInFullscreenTransition(win);
     renderLabFrame(st, widthPx, heightPx, scale, inDrag);
@@ -357,9 +362,9 @@ static string lightName(u32 idx)
     return "RED(close)";
 }
 
-static fn printTrafficLightState(const MacOSWindow *win)
+static fn printTrafficLightState(MacOSWindow win)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     u32 slot0 = 0;
@@ -392,7 +397,7 @@ static fn printTrafficLightState(const MacOSWindow *win)
           " zoom=", macOSWindow_isTrafficLightVisible(win, MACOS_TRAFFIC_LIGHT_ZOOM));
 }
 
-static fn applyOrder(MacOSWindow *win, u32 perm)
+static fn applyOrder(MacOSWindow win, u32 perm)
 {
     switch(perm % 6)
     {
@@ -450,16 +455,16 @@ static fn onLabKey(any userdata, i32 keyCode, u32 modifiers, bool down, bool isR
         return;
 
     TrafficLightLabState *st = (TrafficLightLabState*) userdata;
-    MacOSWindow *win = lab_win(st);
-    if(win)
+    MacOSWindow win = lab_win(st);
+    if(win.pointer && win.pointer != FREED)
         macOSWindow_setShouldClose(win, true);
 }
 
 static fn onLabText(any userdata, string utf8Text)
 {
     TrafficLightLabState *st = (TrafficLightLabState*) userdata;
-    MacOSWindow *win = lab_win(st);
-    if(!win || !utf8Text || utf8Text[0] == 0)
+    MacOSWindow win = lab_win(st);
+    if(!win.pointer || win.pointer == FREED || !utf8Text || utf8Text[0] == 0)
         return;
 
     utf8 ch = utf8Text[0];
@@ -577,8 +582,8 @@ static fn onLabText(any userdata, string utf8Text)
 
 i32 main()
 {
-    MacOSWindow *win = macOSWindow("MacOSWindow -- Lock-Step Resize & Traffic Light Lab", 960, 640);
-    if(!win)
+    MacOSWindow win = macOSWindow("MacOSWindow -- Lock-Step Resize & Traffic Light Lab", 960, 640);
+    if(!win.pointer || win.pointer == FREED)
     {
         fprint(stderr, "Failed to create MacOSWindow");
         return 1;
@@ -591,7 +596,7 @@ i32 main()
     if(!gfx || !assetArena || !frameArena)
     {
         fprint(stderr, "Failed to initialize Metal Graphics / Compositor arenas");
-        macOSWindow_destroy(win);
+        macOSWindow_destroy(&win);
         return 1;
     }
 
@@ -609,7 +614,7 @@ i32 main()
     {
         fprint(stderr, "Failed to initialize CompositeSurface");
         Graphics_destroy(gfx);
-        macOSWindow_destroy(win);
+        macOSWindow_destroy(&win);
         return 1;
     }
 
@@ -667,7 +672,7 @@ i32 main()
 
     CompositeSurface_deinit(&cs);
     Graphics_destroy(gfx);
-    macOSWindow_destroy(win);
+    macOSWindow_destroy(&win);
     Compositor_arenaShutdown();
 
     return 0;

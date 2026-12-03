@@ -49,7 +49,11 @@ typedef struct WindowTestCounters {
  * bool dirty         - true when an on-demand repaint is needed
  */
 typedef struct TrafficLightLabState {
+#if defined(VEX_PLATFORM_APPLE)
+    MacOSWindow win;
+#else
     any win;
+#endif
     any gfx;
     any frameArena;
     any cs;

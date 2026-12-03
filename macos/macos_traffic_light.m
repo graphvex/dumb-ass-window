@@ -61,9 +61,9 @@ static NSButton *resolveStandardButton(NSWindow *nsWin, u32 lightId)
 }
 
 ;;INTENTION("captures AppKit native slot 0 origin and stride once before custom reordering so standard titlebar reordering stays aligned across resizes")
-static fn captureBaselineIfNeeded(MacOSWindow *win, NSWindow *nsWin)
+static fn captureBaselineIfNeeded(MacOSWindow win, NSWindow *nsWin)
 {
-    if(!win || !nsWin || macOSWindow_trafficLightHasBaseline(win))
+    if(!win.pointer || win.pointer == FREED || !nsWin || macOSWindow_trafficLightHasBaseline(win))
         return;
 
     NSButton *closeBtn = [nsWin standardWindowButton:NSWindowCloseButton];
@@ -88,9 +88,9 @@ static fn captureBaselineIfNeeded(MacOSWindow *win, NSWindow *nsWin)
                                         stride);
 }
 
-fn macOSWindow_cocoaRefreshTrafficLights(MacOSWindow *win)
+fn macOSWindow_cocoaRefreshTrafficLights(MacOSWindow win)
 {
-    if(!win)
+    if(!win.pointer || win.pointer == FREED)
         return;
 
     any handle = macOSWindow_nativeHandle(win);

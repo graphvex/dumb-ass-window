@@ -50,84 +50,84 @@ typedef enum WaylandBackdropMode {
 } WaylandBackdropMode;
 
 ;;CLASSNAME("WaylandWindow")
-typedef struct WaylandWindow WaylandWindow;
+CLASS(WaylandWindow);
 
 /**
  * Constructs a WaylandWindow owning a default hidden lifetime Window (800x600).
- * @return allocated WaylandWindow from DumbWindow_arena(), or nullptr on failure
+ * @return allocated WaylandWindow handle from DumbWindow_arena(), or zeroed handle on failure
  */
-WaylandWindow *waylandWindow_0();
+WaylandWindow waylandWindow_0();
 
 /**
- * Constructs a WaylandWindow wrapping a borrowed lifetime Window (or nullptr).
- * @param window borrowed lifetime Window handle (nullable)
- * @return allocated WaylandWindow from DumbWindow_arena(), or nullptr on failure
+ * Constructs a WaylandWindow wrapping a borrowed lifetime Window (or zeroed handle).
+ * @param window borrowed lifetime Window handle
+ * @return allocated WaylandWindow handle from DumbWindow_arena(), or zeroed handle on failure
  */
-WaylandWindow *waylandWindow_1(Window *window);
+WaylandWindow waylandWindow_1(Window window);
 
 /**
  * Constructs a WaylandWindow owning a newly created lifetime Window.
  * @param title    UTF-8 window title (nullptr falls back to "vex")
  * @param widthPx  initial width in physical pixels (<= 0 falls back to 800)
  * @param heightPx initial height in physical pixels (<= 0 falls back to 600)
- * @return allocated WaylandWindow from DumbWindow_arena(), or nullptr on failure
+ * @return allocated WaylandWindow handle from DumbWindow_arena(), or zeroed handle on failure
  */
-WaylandWindow *waylandWindow_3(string title, i32 widthPx, i32 heightPx);
+WaylandWindow waylandWindow_3(string title, i32 widthPx, i32 heightPx);
 
 #define waylandWindow(...) CONSTRUCTOR_DISPATCH(waylandWindow, __VA_ARGS__)
 
 /**
  * Destroys the owned lifetime Window (if owned) and frees WaylandWindow.
- * @param win target WaylandWindow (nullable)
+ * @param win target WaylandWindow handle pointer (nullable)
  */
 fn waylandWindow_destroy(WaylandWindow *win);
 
-Window *waylandWindow_window(const WaylandWindow *win);
-any waylandWindow_nativeHandle(const WaylandWindow *win);
+Window waylandWindow_window(WaylandWindow win);
+any waylandWindow_nativeHandle(WaylandWindow win);
 
-fn waylandWindow_setTitle(WaylandWindow *win, string title);
-string waylandWindow_title(const WaylandWindow *win);
+fn waylandWindow_setTitle(WaylandWindow win, string title);
+string waylandWindow_title(WaylandWindow win);
 
-fn waylandWindow_setAppId(WaylandWindow *win, string appId);
-string waylandWindow_appId(const WaylandWindow *win);
+fn waylandWindow_setAppId(WaylandWindow win, string appId);
+string waylandWindow_appId(WaylandWindow win);
 
-fn waylandWindow_setSizePx(WaylandWindow *win, i32 widthPx, i32 heightPx);
-i32 waylandWindow_widthPx(const WaylandWindow *win);
-i32 waylandWindow_heightPx(const WaylandWindow *win);
+fn waylandWindow_setSizePx(WaylandWindow win, i32 widthPx, i32 heightPx);
+i32 waylandWindow_widthPx(WaylandWindow win);
+i32 waylandWindow_heightPx(WaylandWindow win);
 
-fn waylandWindow_setVisible(WaylandWindow *win, bool visible);
-bool waylandWindow_isVisible(const WaylandWindow *win);
+fn waylandWindow_setVisible(WaylandWindow win, bool visible);
+bool waylandWindow_isVisible(WaylandWindow win);
 
-fn waylandWindow_setDecoration(WaylandWindow *win, WindowDecoration mode);
-WindowDecoration waylandWindow_decoration(const WaylandWindow *win);
+fn waylandWindow_setDecoration(WaylandWindow win, WindowDecoration mode);
+WindowDecoration waylandWindow_decoration(WaylandWindow win);
 
-fn waylandWindow_setDecorationMode(WaylandWindow *win, WaylandDecorationMode mode);
-WaylandDecorationMode waylandWindow_decorationMode(const WaylandWindow *win);
+fn waylandWindow_setDecorationMode(WaylandWindow win, WaylandDecorationMode mode);
+WaylandDecorationMode waylandWindow_decorationMode(WaylandWindow win);
 
-fn waylandWindow_setBackdrop(WaylandWindow *win, WaylandBackdropMode mode);
-WaylandBackdropMode waylandWindow_backdrop(const WaylandWindow *win);
+fn waylandWindow_setBackdrop(WaylandWindow win, WaylandBackdropMode mode);
+WaylandBackdropMode waylandWindow_backdrop(WaylandWindow win);
 
-fn waylandWindow_setResizable(WaylandWindow *win, bool resizable);
-bool waylandWindow_isResizable(const WaylandWindow *win);
+fn waylandWindow_setResizable(WaylandWindow win, bool resizable);
+bool waylandWindow_isResizable(WaylandWindow win);
 
-fn waylandWindow_setOpacity(WaylandWindow *win, f32 opacity);
-f32 waylandWindow_opacity(const WaylandWindow *win);
+fn waylandWindow_setOpacity(WaylandWindow win, f32 opacity);
+f32 waylandWindow_opacity(WaylandWindow win);
 
-fn waylandWindow_setCursorType(WaylandWindow *win, WindowCursorType type);
-WindowCursorType waylandWindow_cursorType(const WaylandWindow *win);
+fn waylandWindow_setCursorType(WaylandWindow win, WindowCursorType type);
+WindowCursorType waylandWindow_cursorType(WaylandWindow win);
 
-f32 waylandWindow_displayScale(const WaylandWindow *win);
-WindowDisplayMetrics waylandWindow_displayMetrics(const WaylandWindow *win);
-f32 waylandWindow_refreshHz(const WaylandWindow *win);
+f32 waylandWindow_displayScale(WaylandWindow win);
+WindowDisplayMetrics waylandWindow_displayMetrics(WaylandWindow win);
+f32 waylandWindow_refreshHz(WaylandWindow win);
 
-fn waylandWindow_setCallbacks(WaylandWindow *win, const WindowEventCallbacks *callbacks);
+fn waylandWindow_setCallbacks(WaylandWindow win, const WindowEventCallbacks *callbacks);
 bool waylandWindow_pump(u64 timeoutNs);
 bool waylandWindow_pumpStep();
 fn waylandWindow_wake();
-bool waylandWindow_shouldClose(const WaylandWindow *win);
-fn waylandWindow_setShouldClose(WaylandWindow *win, bool shouldClose);
-fn waylandWindow_beginHandoff(WaylandWindow *win);
-fn waylandWindow_endHandoff(WaylandWindow *win);
-bool waylandWindow_isInLiveResize(const WaylandWindow *win);
+bool waylandWindow_shouldClose(WaylandWindow win);
+fn waylandWindow_setShouldClose(WaylandWindow win, bool shouldClose);
+fn waylandWindow_beginHandoff(WaylandWindow win);
+fn waylandWindow_endHandoff(WaylandWindow win);
+bool waylandWindow_isInLiveResize(WaylandWindow win);
 
 #endif
