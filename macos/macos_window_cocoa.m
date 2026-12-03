@@ -80,11 +80,28 @@ static NSWindow *resolveNSWindow(const MacOSWindow *win)
 
 static f32 safeScaleForWindow(const MacOSWindow *win, NSWindow *nsWin)
 {
+    WindowDisplayMetrics m = macOSWindow_displayMetrics(win);
+    if(WindowDisplayMetrics_validate(&m))
+    {
+        f32 osScale = WindowDisplayMetrics_osScale(&m);
+        if(osScale > 0.0f)
+            return osScale;
+    }
+
     if(nsWin)
     {
-        CGFloat bs = [nsWin backingScaleFactor];
-        if(bs > 0.0)
-            return (f32) bs;
+        NSView *cv = [nsWin contentView];
+        if(cv)
+        {
+            NSRect bounds = [cv bounds];
+            if(bounds.size.width > 0.0)
+            {
+                NSRect backing = [cv convertRectToBacking:bounds];
+                f32 ratio = (f32) (backing.size.width / bounds.size.width);
+                if(ratio > 0.0f)
+                    return ratio;
+            }
+        }
     }
 
     f32 cached = macOSWindow_displayScale(win);
@@ -694,11 +711,28 @@ static WindowDisplayMetrics queryDisplayMetricsForScreen(NSScreen *screen, f32 f
     bytes glassW = nativeW > 0 ? nativeW : (maxOneXW > 0 ? maxOneXW : curPixelW);
     bytes glassH = nativeH > 0 ? nativeH : (maxOneXH > 0 ? maxOneXH : curPixelH);
 
+    f32 edrMax = 1.0f;
+    f32 edrCur = 1.0f;
+    if(@available(macOS 10.15, *))
+    {
+        CGFloat pot = [screen maximumPotentialExtendedDynamicRangeColorComponentValue];
+        CGFloat cur = [screen maximumExtendedDynamicRangeColorComponentValue];
+        if(pot >= 1.0)
+            edrMax = (f32) pot;
+
+        if(cur >= 1.0)
+            edrCur = (f32) cur;
+    }
+
     WindowDisplayMetrics out = WindowDisplayMetrics((u32) curLogicalW, (u32) curLogicalH,
                                                     (u32) glassW, (u32) glassH,
                                                     (u32) curPixelW, (u32) curPixelH, hz);
+    WindowDisplayMetrics_setEDR(&out, edrMax, edrCur);
     if(!WindowDisplayMetrics_validate(&out))
+    {
+        WindowDisplayMetrics_setEDR(&fallback, edrMax, edrCur);
         return fallback;
+    }
 
     return out;
 }
@@ -716,15 +750,9 @@ bool macOSWindow_cocoaRefreshDisplayMetrics(MacOSWindow *win)
         if(!screen)
             screen = [NSScreen mainScreen];
 
-        f32 scale = 1.0f;
-        if(nsWin && [nsWin backingScaleFactor] > 0.0)
-        {
-            scale = (f32) [nsWin backingScaleFactor];
-        }
-        else if(screen && [screen backingScaleFactor] > 0.0)
-        {
-            scale = (f32) [screen backingScaleFactor];
-        }
+        f32 fallbackScale = macOSWindow_displayScale(win);
+        if(!(fallbackScale > 0.0f))
+            fallbackScale = 1.0f;
 
         f32 hz = 60.0f;
         if(screen)
@@ -737,7 +765,7 @@ bool macOSWindow_cocoaRefreshDisplayMetrics(MacOSWindow *win)
             }
         }
 
-        WindowDisplayMetrics metrics = queryDisplayMetricsForScreen(screen, scale, hz);
+        WindowDisplayMetrics metrics = queryDisplayMetricsForScreen(screen, fallbackScale, hz);
         changed = macOSWindow_setDisplayMetricsSnapshot(win, &metrics);
 
         u32 maxW = 0;
@@ -745,13 +773,29 @@ bool macOSWindow_cocoaRefreshDisplayMetrics(MacOSWindow *win)
         NSArray<NSScreen*> *screens = [NSScreen screens];
         for(NSScreen *s in screens)
         {
-            NSRect f = [s frame];
-            CGFloat sc = [s backingScaleFactor];
-            if(sc <= 0.0)
-                sc = 1.0;
+            u32 pw = 0;
+            u32 ph = 0;
+            NSDictionary *sDesc = [s deviceDescription];
+            NSNumber *sNum = sDesc ? [sDesc objectForKey:@"NSScreenNumber"] : nil;
+            if(sNum)
+            {
+                CGDirectDisplayID sDid = (CGDirectDisplayID) [sNum unsignedIntValue];
+                CGDisplayModeRef sMode = CGDisplayCopyDisplayMode(sDid);
+                if(sMode)
+                {
+                    pw = (u32) CGDisplayModeGetPixelWidth(sMode);
+                    ph = (u32) CGDisplayModeGetPixelHeight(sMode);
+                    CGDisplayModeRelease(sMode);
+                }
+            }
 
-            u32 pw = (u32) lround((d64) f.size.width * (d64) sc);
-            u32 ph = (u32) lround((d64) f.size.height * (d64) sc);
+            if(pw == 0 || ph == 0)
+            {
+                NSRect f = [s frame];
+                pw = f.size.width > 0.0 ? (u32) lround((d64) f.size.width) : 1u;
+                ph = f.size.height > 0.0 ? (u32) lround((d64) f.size.height) : 1u;
+            }
+
             if(pw > maxW)
                 maxW = pw;
 

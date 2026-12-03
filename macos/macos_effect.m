@@ -94,13 +94,16 @@ bool macOSWindow_cocoaHasLiquidGlass()
     if(!nsWin)
         return;
 
-    NSRect backing = [self convertRectToBacking:self.bounds];
+    NSRect bounds = self.bounds;
+    NSRect backing = [self convertRectToBacking:bounds];
     u32 wPx = (u32) lround((d64) backing.size.width);
     u32 hPx = (u32) lround((d64) backing.size.height);
     if(wPx == 0 || hPx == 0)
         return;
 
-    f32 scale = (f32) [nsWin backingScaleFactor];
+    f32 scale = bounds.size.width > 0.0
+        ? (f32) (backing.size.width / bounds.size.width)
+        : macOSWindow_displayScale(win);
     if(scale <= 0.0f)
         scale = macOSWindow_displayScale(win);
 

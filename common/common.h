@@ -58,17 +58,20 @@ typedef enum WindowCursorType {
 /**
  * Three-layer display scaling snapshot describing the active monitor:
  * Layer 1 (software/OS logical space), Layer 2 (physical LCD glass panel),
- * and Layer 3 (backing IOSurface / framebuffer pixels).
+ * and Layer 3 (backing IOSurface / framebuffer pixels), plus live EDR/HDR
+ * headroom reported by the active display.
  *
- * u32 logicalWidth  - Layer 1 OS settings logical width (e.g. 1637 in More Space)
- * u32 logicalHeight - Layer 1 OS settings logical height (e.g. 1024 in More Space)
- * u32 glassWidth    - Layer 2 physical LCD glass pixel width (e.g. 2408)
- * u32 glassHeight   - Layer 2 physical LCD glass pixel height (e.g. 1506)
- * u32 backingWidth  - Layer 3 backing IOSurface pixel width (e.g. 3274)
- * u32 backingHeight - Layer 3 backing IOSurface pixel height (e.g. 2048)
- * f32 osScale       - backingWidth / logicalWidth (software OS scale, e.g. 2.0)
- * f32 glassScale    - backingWidth / glassWidth (glass-to-backing ratio, e.g. 1.36)
- * f32 refreshHz     - active monitor refresh rate in Hz
+ * u32 logicalWidth    - Layer 1 OS settings logical width (e.g. 1637 in More Space)
+ * u32 logicalHeight   - Layer 1 OS settings logical height (e.g. 1024 in More Space)
+ * u32 glassWidth      - Layer 2 physical LCD glass pixel width (e.g. 2408)
+ * u32 glassHeight     - Layer 2 physical LCD glass pixel height (e.g. 1506)
+ * u32 backingWidth    - Layer 3 backing IOSurface pixel width (e.g. 3274)
+ * u32 backingHeight   - Layer 3 backing IOSurface pixel height (e.g. 2048)
+ * f32 osScale         - backingWidth / logicalWidth (software OS scale)
+ * f32 glassScale      - backingWidth / glassWidth (glass-to-backing ratio)
+ * f32 refreshHz       - active monitor refresh rate in Hz
+ * f32 edrMaxPotential - maximum potential EDR headroom (>= 1.0; > 1.0 means HDR capable)
+ * f32 edrHeadroom     - current live EDR headroom (>= 1.0)
  */
 typedef struct WindowDisplayMetrics {
     u32 logicalWidth;
@@ -80,13 +83,15 @@ typedef struct WindowDisplayMetrics {
     f32 osScale;
     f32 glassScale;
     f32 refreshHz;
+    f32 edrMaxPotential;
+    f32 edrHeadroom;
 } WindowDisplayMetrics;
 
-_Static_assert(sizeof(WindowDisplayMetrics) == 36, "WindowDisplayMetrics must hold all 3 layers tightly packed");
+_Static_assert(sizeof(WindowDisplayMetrics) == 44, "WindowDisplayMetrics must hold all 3 layers and EDR headroom tightly packed");
 _Static_assert(_Alignof(WindowDisplayMetrics) == 4, "WindowDisplayMetrics must stay 4-byte aligned");
 
 /**
- * Constructs a zero-initialized default 1x WindowDisplayMetrics (60 Hz).
+ * Constructs a zero-initialized default 1x WindowDisplayMetrics (60 Hz, SDR).
  * @return safe default WindowDisplayMetrics value
  */
 WindowDisplayMetrics WindowDisplayMetrics_0();
@@ -111,9 +116,19 @@ WindowDisplayMetrics WindowDisplayMetrics_7(u32 logicalW, u32 logicalH,
 #define WindowDisplayMetrics(...) CONSTRUCTOR_DISPATCH(WindowDisplayMetrics, __VA_ARGS__)
 
 /**
+ * Stores live and maximum potential EDR/HDR headroom on a metrics snapshot.
+ * Values below 1.0 are clamped to 1.0 (SDR reference white).
+ * @param metrics      target display metrics snapshot
+ * @param maxPotential maximum potential EDR component headroom
+ * @param headroom     current live EDR component headroom
+ */
+fn WindowDisplayMetrics_setEDR(WindowDisplayMetrics *metrics,
+                               f32 maxPotential, f32 headroom);
+
+/**
  * Validates all 3-layer display scaling invariants (positive dimensions,
  * positive scales, osScale == backingW/logicalW, glassScale == backingW/glassW,
- * and glass round-trip identity).
+ * glass round-trip identity, and EDR headroom >= 1.0).
  * @param metrics display metrics snapshot to validate
  * @return true when all 3-layer invariants hold
  */
@@ -121,7 +136,7 @@ bool WindowDisplayMetrics_validate(const WindowDisplayMetrics *metrics);
 
 /**
  * Returns true when two display metrics snapshots carry identical layer sizes,
- * scales, and refresh rate within float epsilon.
+ * scales, refresh rate, and EDR headroom within float epsilon.
  * @param a first display metrics snapshot
  * @param b second display metrics snapshot
  * @return true when snapshots are equal
@@ -171,6 +186,13 @@ f32 WindowDisplayMetrics_backingToGlass(const WindowDisplayMetrics *metrics,
 f32 WindowDisplayMetrics_uiToGlass(const WindowDisplayMetrics *metrics,
                                    f32 uiUnits, bool scaleAgnostic);
 
+/**
+ * Returns true when the display reports HDR/EDR capability (edrMaxPotential > 1.01).
+ * @param metrics display metrics snapshot
+ * @return true when HDR/EDR is supported
+ */
+bool WindowDisplayMetrics_supportsHDR(const WindowDisplayMetrics *metrics);
+
 u32 WindowDisplayMetrics_logicalWidth(const WindowDisplayMetrics *metrics);
 u32 WindowDisplayMetrics_logicalHeight(const WindowDisplayMetrics *metrics);
 u32 WindowDisplayMetrics_glassWidth(const WindowDisplayMetrics *metrics);
@@ -180,6 +202,8 @@ u32 WindowDisplayMetrics_backingHeight(const WindowDisplayMetrics *metrics);
 f32 WindowDisplayMetrics_osScale(const WindowDisplayMetrics *metrics);
 f32 WindowDisplayMetrics_glassScale(const WindowDisplayMetrics *metrics);
 f32 WindowDisplayMetrics_refreshHz(const WindowDisplayMetrics *metrics);
+f32 WindowDisplayMetrics_edrMaxPotential(const WindowDisplayMetrics *metrics);
+f32 WindowDisplayMetrics_edrHeadroom(const WindowDisplayMetrics *metrics);
 
 ;;CLASSNAME("WindowEventCallbacks")
 

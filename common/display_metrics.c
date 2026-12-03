@@ -97,6 +97,8 @@ static fn displayMetrics_setLayers(WindowDisplayMetrics *m,
     (*m).osScale = osScale;
     (*m).glassScale = glassScale;
     (*m).refreshHz = refreshHz;
+    (*m).edrMaxPotential = 1.0f;
+    (*m).edrHeadroom = 1.0f;
 }
 
 ;;CONSTRUCTOR
@@ -212,6 +214,45 @@ f32 WindowDisplayMetrics_refreshHz(const WindowDisplayMetrics *metrics)
     return (*metrics).refreshHz;
 }
 
+;;GETTER
+f32 WindowDisplayMetrics_edrMaxPotential(const WindowDisplayMetrics *metrics)
+{
+    if(!metrics)
+        return 1.0f;
+
+    return (*metrics).edrMaxPotential;
+}
+
+;;GETTER
+f32 WindowDisplayMetrics_edrHeadroom(const WindowDisplayMetrics *metrics)
+{
+    if(!metrics)
+        return 1.0f;
+
+    return (*metrics).edrHeadroom;
+}
+
+;;SETTER
+fn WindowDisplayMetrics_setEDR(WindowDisplayMetrics *metrics,
+                               f32 maxPotential, f32 headroom)
+{
+    if(!metrics)
+        return;
+
+    f32 safeMax = (isfinite(maxPotential) && maxPotential >= 1.0f) ? maxPotential : 1.0f;
+    f32 safeCur = (isfinite(headroom) && headroom >= 1.0f) ? headroom : 1.0f;
+    if(safeMax < safeCur)
+        safeMax = safeCur;
+
+    (*metrics).edrMaxPotential = safeMax;
+    (*metrics).edrHeadroom = safeCur;
+}
+
+bool WindowDisplayMetrics_supportsHDR(const WindowDisplayMetrics *metrics)
+{
+    return WindowDisplayMetrics_edrMaxPotential(metrics) > 1.01f;
+}
+
 ;;VALIDATOR
 bool WindowDisplayMetrics_validate(const WindowDisplayMetrics *metrics)
 {
@@ -279,6 +320,12 @@ bool WindowDisplayMetrics_equals(const WindowDisplayMetrics *a,
         return false;
 
     if(!floatNear(WindowDisplayMetrics_refreshHz(a), WindowDisplayMetrics_refreshHz(b), 0.1f))
+        return false;
+
+    if(!floatNear(WindowDisplayMetrics_edrMaxPotential(a), WindowDisplayMetrics_edrMaxPotential(b), 0.01f))
+        return false;
+
+    if(!floatNear(WindowDisplayMetrics_edrHeadroom(a), WindowDisplayMetrics_edrHeadroom(b), 0.01f))
         return false;
 
     return true;
